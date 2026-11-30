@@ -19,7 +19,7 @@ Run an example using `FLUXER_TOKEN="<token>" cargo run --example <example>`, rep
 To run the `user-bot` example, you need to specify `FLUXER_USER_TOKEN` instead.
 
 # Third party code
-I have copied certain audit log schemas from twilight-rs, along with using `twilight-http-ratelimiting` for the rate limiting (currently `twilight-http-ratelimiting` is a modified version directly in `neptunium-http` until the next version releases which will fix a wrong debug assertion).
+I have copied the rate limiting code from `twilight-http-ratelimiting` (currently `twilight-http-ratelimiting` is a modified version directly in `neptunium-http` until the next version releases which will fix a wrong debug assertion).
 
 Copyright (c) 2019 (c) The Twilight Contributors. See [THIRD_PARTY_LICENSES](./THIRD_PARTY_LICENSES) for the full license text.
 
