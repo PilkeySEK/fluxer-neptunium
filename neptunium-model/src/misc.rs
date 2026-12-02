@@ -111,12 +111,21 @@ impl<T> From<MissingOrNull<T>> for Option<T> {
     }
 }
 
+impl<'a, T> From<&'a MissingOrNull<T>> for Option<&'a T> {
+    fn from(value: &'a MissingOrNull<T>) -> Self {
+        match value {
+            MissingOrNull::Missing | MissingOrNull::Null => None,
+            MissingOrNull::Some(value) => Some(value),
+        }
+    }
+}
+
 impl<T: Serialize> Serialize for MissingOrNull<T> {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: serde::Serializer,
     {
-        Option::from(self).serialize(serializer)
+        Option::<&T>::from(self).serialize(serializer)
     }
 }
 
@@ -129,6 +138,32 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for MissingOrNull<T> {
         Ok(match option {
             Some(value) => Self::Some(value),
             None => Self::Null,
+        })
+    }
+}
+
+pub(crate) mod either_missingornull {
+    use either::Either;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    use crate::misc::MissingOrNull;
+
+    pub fn serialize<S: Serializer, L: Clone + Serialize, R: Clone + Serialize>(
+        this: &MissingOrNull<Either<L, R>>,
+        s: S,
+    ) -> Result<S::Ok, S::Error> {
+        let option = Option::<Either<L, R>>::from(this.clone());
+        either::serde_untagged_optional::serialize(&option, s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>, L: Deserialize<'de>, R: Deserialize<'de>>(
+        d: D,
+    ) -> Result<MissingOrNull<Either<L, R>>, D::Error> {
+        let option = either::serde_untagged_optional::deserialize(d)?;
+        Ok(if let Some(value) = option {
+            MissingOrNull::Some(value)
+        } else {
+            MissingOrNull::Null
         })
     }
 }

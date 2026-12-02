@@ -20,7 +20,11 @@ pub struct GuildAuditLogEntry {
     #[serde(rename = "user_id")]
     pub user: AuditLogEntryUser,
     /// Usually `Id`. The invite code for `InviteCreate` and `InviteDelete`, and `Some(None)` for `MessageBulkDelete`.
-    #[serde(default, skip_serializing_if = "MissingOrNull::is_missing")]
+    #[serde(
+        default,
+        skip_serializing_if = "MissingOrNull::is_missing",
+        with = "crate::misc::either_missingornull"
+    )]
     pub target_id: MissingOrNull<either::Either<Id<GenericMarker>, String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
