@@ -92,8 +92,7 @@ pub struct ThreadMetadata {
     pub archived: bool,
     pub auto_archive_duration: ThreadAutoArchiveDuration,
     // ISO8601
-    /// The time the thread was last archived, unarchived, or given a new auto archive duration.
-    /// Equal to `create_timestamp` until the first of those changes.
+    /// The time the archive state or auto archive duration last changed, or the creation time.
     pub archive_timestamp: jiff::Timestamp,
     /// Whether only thread moderators can act in the thread.
     pub locked: bool,
