@@ -46,7 +46,7 @@ impl<T: IdMarker> Display for Id<T> {
 impl<T: IdMarker> Id<T> {
     /// Create a new ID with the given `value`.
     #[must_use]
-    pub fn new(value: u64) -> Self {
+    pub const fn new(value: u64) -> Self {
         Self {
             value,
             _marker: core::marker::PhantomData,
@@ -55,20 +55,20 @@ impl<T: IdMarker> Id<T> {
 
     /// Cast this ID to a different marker type.
     #[must_use]
-    pub fn cast<NewMarker: IdMarker>(self) -> Id<NewMarker> {
+    pub const fn cast<NewMarker: IdMarker>(self) -> Id<NewMarker> {
         Id::new(self.value)
     }
 
     /// Consumes the `Id` and returns the underlying value.
     #[must_use]
-    pub fn into_inner(self) -> u64 {
+    pub const fn into_inner(self) -> u64 {
         self.value
     }
 
     /// Every snowflake on Fluxer has the timestamp of when
     /// it was created. This method the raw timestamp information from this `Id`, in milliseconds.
     #[must_use]
-    pub fn get_timestamp_raw(self) -> u64 {
+    pub const fn get_timestamp_raw(self) -> u64 {
         (self.value >> 22) + FLUXER_EPOCH
     }
 
@@ -114,14 +114,14 @@ impl<T: IdMarker> Id<T> {
     /// Get the worker ID of this snowflake. Due to it being 5 bits, it is
     /// represented as a `u8` here.
     #[must_use]
-    pub fn get_worker_id(self) -> u8 {
+    pub const fn get_worker_id(self) -> u8 {
         ((self.value & 0x3e_0000) >> 17) as u8
     }
 
     /// Get the process ID of this snowflake. Due to it being 5 bits, it is
     /// represented as a `u8` here.
     #[must_use]
-    pub fn get_process_id(self) -> u8 {
+    pub const fn get_process_id(self) -> u8 {
         ((self.value & 0x1f000) >> 12) as u8
     }
 
@@ -129,7 +129,7 @@ impl<T: IdMarker> Id<T> {
     /// this number is incremented. Due to it being 12 bits, it is
     /// represented as a `u16` here.
     #[must_use]
-    pub fn get_increment(self) -> u16 {
+    pub const fn get_increment(self) -> u16 {
         (self.value & 0xfff) as u16
     }
 }
