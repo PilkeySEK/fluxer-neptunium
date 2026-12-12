@@ -3,7 +3,6 @@ use serde::{Deserialize, Serialize};
 use serde_repr::{Deserialize_repr, Serialize_repr};
 
 use crate::{
-    channel::message::Message,
     guild::member::GuildMember,
     id::{
         Id,
@@ -16,46 +15,40 @@ use crate::{
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct ThreadChannel {
-    /// A thread started from a message has the ID of that message.
-    /// The first message of a forum post has the ID of the post.
-    pub id: Id<ChannelMarker>,
     #[serde(rename = "type")]
     pub r#type: ThreadType,
+    /// A thread started from a message has the ID of that message.
+    pub id: Id<ChannelMarker>,
+    #[serde(flatten)]
+    pub data: ThreadChannelData,
+}
+
+/// Does not include `type` and `id`.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ThreadChannelData {
     pub guild_id: Id<GuildMarker>,
-    /// The ID of the channel that the text belongs to.
-    pub parent_id: Id<ChannelMarker>,
-    /// The ID of the user or webhook that created the thread.
-    pub owner_id: Id<UserMarker>,
     pub name: String,
-    /// The ID of the most recent message in the thread or `None` when the thread has no messages.
+    pub owner_id: Id<UserMarker>,
+    /// The parent channel.
+    pub parent_id: Id<ChannelMarker>,
     pub last_message_id: Option<Id<MessageMarker>>,
     // ISO8601
-    /// The time a message in the thread was most recently pinned or `None` when no message has ever been pinned.
     pub last_pin_timestamp: Option<jiff::Timestamp>,
-    /// The slowmode interval in seconds (`0`-`21600`).
-    pub rate_limit_per_user: Duration<Seconds>,
+    #[serde(with = "crate::serde_utils::zero_is_option_duration_seconds")]
+    pub rate_limit_per_user: Option<Duration<Seconds>>,
     pub flags: ThreadFlags,
     pub thread_metadata: ThreadMetadata,
     /// The number of messages in the thread.
-    /// Excludes the first message of a forum post and every deleted message.
     pub message_count: usize,
-    /// the number of messages ever sent in the thread.
-    /// Like `message_count`, excludes the first messasge of a forum post, but unlike
-    /// `message_count`, also counts deleted messages.
+    /// The number of messages ever sent in the thread.
     pub total_message_sent: usize,
-    /// The number of thread members, max 50.
+    /// Counted up to `50`.
     pub member_count: usize,
-    /// The IDs of the forum tags applied to a post, max 5.
-    /// Present only for threads in forums.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub applied_tags: Option<Vec<Id<ForumTagMarker>>>,
-    /// The IDs of the most recently joined members of a post, newest first, max 8.
-    /// Present only for threads in forums, but also not present if sent via the gateway.
+    /// IDs of the latest members to join a forum post.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub member_ids_preview: Option<Vec<Id<UserMarker>>>,
-    /// The thread member object of the caller.
-    /// Present only when the caller is a member of the thread, on `GetChannel`, on `ModifyChannel`, on `thread` of a message,
-    /// on `ThreadCreate`, and on the threads list of a guild in `Ready`, `GuildCreate`, and `GuildSync`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub member: Option<ThreadMember>,
 }
@@ -145,15 +138,3 @@ bitflags! {
 }
 
 serde_bitflags!(ThreadMemberFlags, u32);
-
-/// A forum post is a [`ThreadChannel`] with its first message.
-///
-/// [`ThreadChannel`]: ThreadChannel
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-pub struct ForumPost {
-    /// The associated thread channel.
-    #[serde(flatten)]
-    pub thread: ThreadChannel,
-    /// The first message of the forum post.
-    pub message: Message,
-}

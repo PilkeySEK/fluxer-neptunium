@@ -1,22 +1,41 @@
 use neptunium_model::{
     channel::{
-        message::{MessageFlags, attachment::PreUploadedAttachment, embed::RichEmbed},
-        thread::{ForumPost, ThreadAutoArchiveDuration, ThreadChannel, ThreadType},
-    },
-    id::{
+        message::{Message, MessageFlags, attachment::PreUploadedAttachment, embed::RichEmbed},
+        thread::{ThreadAutoArchiveDuration, ThreadChannel, ThreadType},
+    }, id::{
         Id,
         marker::{ChannelMarker, ForumTagMarker, StickerMarker},
-    },
+    }, misc::ConstU16, time::duration::{Duration, Seconds},
 };
 use reqwest::Method;
-use serde::Serialize;
-use serde_constant::ConstU8;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     endpoints::{Endpoint, ResponseBody, channel::AllowedMentions},
     private::Sealed,
     request::Request,
 };
+
+/// A forum post is a [`ThreadChannel`] with its first message.
+///
+/// [`ThreadChannel`]: ThreadChannel
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ForumPost {
+    pub name: String,
+    /// The first message without the fields `message_reference`, `nonce`, `tts` and `favorite_meme_id`.
+    pub message: Message,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub applied_tags: Option<Vec<Id<ForumTagMarker>>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub auto_archive_duration: Option<ThreadAutoArchiveDuration>,
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        with = "crate::serde_utils::zero_is_option_duration_seconds"
+    )]
+    pub rate_limit_per_user: Option<Duration<Seconds>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub r#type: Option<ConstU16<11>>,
+}
 
 pub trait StartThreadBody: Sealed + Serialize + std::fmt::Debug + PartialEq + Eq + Clone {
     type Response: ResponseBody;
@@ -64,7 +83,7 @@ pub struct StartThreadForumChannelBody {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rate_limit_per_user: Option<u32>,
     #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
-    pub r#type: Option<ConstU8<11>>,
+    pub r#type: Option<ConstU16<11>>,
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq, bon::Builder)]

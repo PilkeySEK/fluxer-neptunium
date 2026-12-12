@@ -1,17 +1,17 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize, de::Unexpected, ser::SerializeStruct};
 use serde_json::Value;
 use serde_repr::{Deserialize_repr, Serialize_repr};
 
 use crate::{
-    channel::thread::{ThreadAutoArchiveDuration, ThreadMember, ThreadMetadata}, guild::permissions::Permissions, id::{
+    channel::thread::{ThreadAutoArchiveDuration, ThreadChannelData}, guild::permissions::Permissions, id::{
         Id,
         marker::{
-            ChannelMarker, GenericMarker, GuildMarker, MessageMarker, RoleMarker, UserMarker,
-            WebhookMarker,
+            ChannelMarker, EmojiMarker, ForumTagMarker, GenericMarker, GuildMarker, MessageMarker,
+            RoleMarker, UserMarker, WebhookMarker,
         },
-    }, misc::serde_bitflags, serde_utils::ConstU16, time::duration::{Duration, Seconds}, user::PartialUser,
+    }, misc::{ConstU16, serde_bitflags}, time::duration::{Duration, Seconds}, user::PartialUser,
 };
 
 pub mod message;
@@ -286,14 +286,57 @@ impl Serialize for ContentWarningLevel {
 
 bitflags::bitflags! {
     #[derive(Copy, Clone, Debug, PartialEq, Eq)]
-    pub struct ChannelFlags: u32 {
-        const PINNED = 1 << 1;
+    pub struct ForumChannelFlags: u32 {
         const REQUIRE_TAG = 1 << 4;
         const HIDE_MEDIA_DOWNLOAD_OPTIONS = 1 << 15;
     }
 }
 
-serde_bitflags!(ChannelFlags, u32);
+serde_bitflags!(ForumChannelFlags, u32);
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ForumTag {
+    pub id: Id<ForumTagMarker>,
+    pub name: String,
+    /// Whether only thread moderators can apply or remove the tag.
+    pub moderated: bool,
+    /// The ID of a custom emoji of the guild.
+    pub emoji_id: Option<Id<EmojiMarker>>,
+    /// A single unicode emoji.
+    pub emoji_name: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ForumPostDefaultReaction {
+    /// The ID of a custom emoji of the guild.
+    pub emoji_id: Option<Id<EmojiMarker>>,
+    /// A single unicode emoji.
+    pub emoji_name: Option<String>,
+}
+
+#[derive(Serialize_repr, Deserialize_repr, Clone, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum ForumPostSortOrder {
+    LatestActivity = 0,
+    CreationTime = 1,
+}
+
+#[derive(Serialize_repr, Deserialize_repr, Clone, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum ForumLayout {
+    Default = 0,
+    List = 1,
+    Grid = 2,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ForumTagMatching {
+    /// A post matches when it applies any of the searched tags.
+    MatchSome,
+    /// A post matches when it applies every searched tag.
+    MatchAll,
+}
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Channel {
@@ -314,7 +357,7 @@ pub enum ChannelData {
         name: String,
         topic: Option<String>,
         position: usize,
-        /// The ID of the parent category, or the parent channel for a thread.
+        /// The ID of the parent category.
         parent_id: Option<Id<ChannelMarker>>,
         last_message_id: Option<Id<MessageMarker>>,
         // ISO8601
@@ -356,7 +399,7 @@ pub enum ChannelData {
         #[serde(with = "crate::serde_utils::zero_is_option_duration_seconds")]
         user_limit: Option<Duration<Seconds>>,
         voice_connection_limit: Option<usize>,
-        rtc_region: Option<String>,
+        rtc_region: VoiceRegion,
         rtc_p2p: bool,
         last_message_id: Option<Id<MessageMarker>>,
         // ISO8601
@@ -382,7 +425,7 @@ pub enum ChannelData {
         bitrate: usize,
         #[serde(with = "crate::serde_utils::zero_is_option_duration_seconds")]
         user_limit: Option<Duration<Seconds>>,
-        rtc_region: Option<String>,
+        rtc_region: VoiceRegion,
         last_message_id: Option<Id<MessageMarker>>,
         // ISO8601
         last_pin_timestamp: Option<jiff::Timestamp>,
@@ -432,7 +475,7 @@ pub enum ChannelData {
         name: String,
         topic: Option<String>,
         position: usize,
-        /// The ID of the parent category, or the parent channel for a thread.
+        /// The ID of the parent category.
         parent_id: Option<Id<ChannelMarker>>,
         last_message_id: Option<Id<MessageMarker>>,
         // ISO8601
@@ -454,27 +497,106 @@ pub enum ChannelData {
     AnnouncementThread {
         #[serde(rename = "type")]
         r#type: ConstU16<10>,
+        #[serde(flatten)]
+        thread: ThreadChannelData,
+    },
+    PublicThread {
+        #[serde(rename = "type")]
+        r#type: ConstU16<11>,
+        #[serde(flatten)]
+        thread: ThreadChannelData,
+    },
+    PrivateThread {
+        #[serde(rename = "type")]
+        r#type: ConstU16<12>,
+        #[serde(flatten)]
+        thread: ThreadChannelData,
+    },
+    GuildForum {
+        #[serde(rename = "type")]
+        r#type: ConstU16<15>,
         guild_id: Id<GuildMarker>,
         name: String,
-        owner_id: Id<UserMarker>,
-        /// The parent channel.
-        parent_id: Id<ChannelMarker>,
+        topic: Option<String>,
+        position: usize,
+        /// The ID of the parent category.
+        parent_id: Option<Id<ChannelMarker>>,
         last_message_id: Option<Id<MessageMarker>>,
         // ISO8601
         last_pin_timestamp: Option<jiff::Timestamp>,
+        // TODO: This could be a HashMap.
+        permission_overwrites: Vec<PermissionOverwrite>,
+        nsfw: bool,
+        nsfw_override: Option<bool>,
+        #[serde(flatten)]
+        content_warning_level: ContentWarningLevel,
         #[serde(with = "crate::serde_utils::zero_is_option_duration_seconds")]
         rate_limit_per_user: Option<Duration<Seconds>>,
-        flags: ChannelFlags,
-        thread_metadata: ThreadMetadata,
-        /// The number of messages in the thread.
-        message_count: usize,
-        /// The number of messages ever sent in the thread.
-        total_message_sent: usize,
-        /// Counted up to `50`.
-        member_count: usize,
+        /// Stored but not applied to new threads.
         #[serde(skip_serializing_if = "Option::is_none")]
-        member: Option<ThreadMember>,
-    }
+        default_auto_archive_duration: Option<ThreadAutoArchiveDuration>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        default_thread_rate_limit_per_user: Option<Duration<Seconds>>,
+        available_tags: Vec<ForumTag>,
+        default_reaction_emoji: Option<ForumPostDefaultReaction>,
+        default_sort_order: Option<ForumPostSortOrder>,
+        default_forum_layout: ForumLayout,
+        default_tag_setting: ForumTagMatching,
+        flags: ForumChannelFlags,
+    },
+    GuildMedia {
+        #[serde(rename = "type")]
+        r#type: ConstU16<16>,
+        guild_id: Id<GuildMarker>,
+        name: String,
+        topic: Option<String>,
+        position: usize,
+        /// The ID of the parent category.
+        parent_id: Option<Id<ChannelMarker>>,
+        last_message_id: Option<Id<MessageMarker>>,
+        // ISO8601
+        last_pin_timestamp: Option<jiff::Timestamp>,
+        // TODO: This could be a HashMap.
+        permission_overwrites: Vec<PermissionOverwrite>,
+        nsfw: bool,
+        nsfw_override: Option<bool>,
+        #[serde(flatten)]
+        content_warning_level: ContentWarningLevel,
+        #[serde(with = "crate::serde_utils::zero_is_option_duration_seconds")]
+        rate_limit_per_user: Option<Duration<Seconds>>,
+        /// Stored but not applied to new threads.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        default_auto_archive_duration: Option<ThreadAutoArchiveDuration>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        default_thread_rate_limit_per_user: Option<Duration<Seconds>>,
+        available_tags: Vec<ForumTag>,
+        default_reaction_emoji: Option<ForumPostDefaultReaction>,
+        default_sort_order: Option<ForumPostSortOrder>,
+        default_tag_setting: ForumTagMatching,
+        flags: ForumChannelFlags,
+    },
+    GuildLink {
+        #[serde(rename = "type")]
+        r#type: ConstU16<998>,
+        guild_id: Id<GuildMarker>,
+        name: String,
+        url: String,
+        position: usize,
+        parent_id: Option<Id<ChannelMarker>>,
+        // TODO: This could be a HashMap.
+        permission_overwrites: Vec<PermissionOverwrite>,
+        nsfw: bool,
+        nsfw_override: Option<bool>,
+        #[serde(flatten)]
+        content_warning_level: ContentWarningLevel,
+    },
+    DmPersonalNotes {
+        #[serde(rename = "type")]
+        r#type: ConstU16<999>,
+        last_message_id: Option<Id<MessageMarker>>,
+        // ISO8601
+        last_pin_timestamp: Option<jiff::Timestamp>,
+    },
 }
 
 /*

@@ -1,4 +1,4 @@
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de::{Expected, Unexpected}};
 
 /// A hexadecimal color represented as a `u32`. Colors in the API are usually represented by numbers.
 #[derive(Serialize, Deserialize, Copy, Clone, Debug, PartialEq, Eq)]
@@ -165,5 +165,47 @@ pub(crate) mod either_missingornull {
         } else {
             MissingOrNull::Null
         })
+    }
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ConstU16<const N: u16>;
+
+impl<const N: u16> ConstU16<N> {
+    #[must_use]
+    pub const fn get_value(self) -> u16 {
+        N
+    }
+}
+
+impl<const N: u16> serde::Serialize for ConstU16<N> {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        N.serialize(serializer)
+    }
+}
+
+impl<'de, const N: u16> serde::Deserialize<'de> for ConstU16<N> {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let deserialized_value = u16::deserialize(deserializer)?;
+        if deserialized_value == N {
+            Ok(Self)
+        } else {
+            Err(serde::de::Error::invalid_value(
+                Unexpected::Unsigned(deserialized_value as u64),
+                &Self,
+            ))
+        }
+    }
+}
+
+impl<const N: u16> Expected for ConstU16<N> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+        formatter.write_fmt(format_args!("the number {N}"))
     }
 }

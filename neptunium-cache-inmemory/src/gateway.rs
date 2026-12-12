@@ -161,16 +161,16 @@ impl CachedDispatchEvent {
             DispatchEvent::GuildBanAdd(payload) => CachedDispatchEvent::GuildBanAdd(payload),
             DispatchEvent::GuildBanRemove(payload) => CachedDispatchEvent::GuildBanRemove(payload),
             DispatchEvent::ChannelCreate(payload) => CachedDispatchEvent::ChannelCreate(
-                CachedChannel::from_channel(payload, cache).insert_and_return(cache),
+                CachedChannel::from((payload, cache)).insert_and_return(cache),
             ),
             DispatchEvent::ChannelUpdate(payload) => CachedDispatchEvent::ChannelUpdate(
-                CachedChannel::from_channel(payload, cache).insert_and_return(cache),
+                CachedChannel::from((payload, cache)).insert_and_return(cache),
             ),
             DispatchEvent::ChannelUpdateBulk(payload) => {
                 CachedDispatchEvent::ChannelUpdateBulk(payload)
             }
             DispatchEvent::ChannelDelete(payload) => {
-                CachedDispatchEvent::ChannelDelete(CachedChannel::from_channel(payload, cache))
+                CachedDispatchEvent::ChannelDelete(CachedChannel::from((payload, cache)))
             }
             DispatchEvent::ChannelPinsUpdate(payload) => {
                 CachedDispatchEvent::ChannelPinsUpdate(payload)

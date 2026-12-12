@@ -15,8 +15,6 @@ const fn unwrap_or(option: Option<&'static str>, default: &'static str) -> &'sta
     }
 }
 
-pub use serde_constant;
-
 pub mod client;
 pub mod common_types;
 pub mod endpoints;
@@ -24,6 +22,7 @@ pub mod error;
 pub mod file_upload;
 mod ratelimiting;
 pub mod request;
+mod serde_utils;
 // pub mod requests;
 // pub mod responses;
 

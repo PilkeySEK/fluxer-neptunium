@@ -56,9 +56,9 @@ use neptunium_model::{
 
 use crate::{
     CachableEndpoint, Cache, Cached, CachedActiveGuildThreads, CachedArchivedThreads,
-    CachedChannel, CachedGuildBan, CachedGuildMember, CachedGuildRole, CachedMessage,
-    CachedSearchThreadsResponse, CachedUserProfileFullResponse, gateway::cached_payload::cache_vec,
-    traits::CacheValue,
+    CachedChannel, CachedChannelData, CachedGuildBan, CachedGuildMember, CachedGuildRole,
+    CachedMessage, CachedSearchThreadsResponse, CachedUserProfileFullResponse,
+    gateway::cached_payload::cache_vec, traits::CacheValue,
 };
 
 pub const USER_MAX_GUILDS: usize = 200;
@@ -166,7 +166,7 @@ impl CachableEndpoint for GetChannel {
             return Ok(cached_channel);
         }
         let res = client.execute(self).await?;
-        Ok(CachedChannel::from_channel(res, cache).insert_and_return(cache))
+        Ok(CachedChannel::from((res, cache)).insert_and_return(cache))
     }
 }
 
@@ -179,7 +179,7 @@ impl CachableEndpoint for UpdateChannelSettings {
         cache: &Arc<Cache>,
     ) -> Result<<Self as CachableEndpoint>::Response, ExecuteEndpointRequestError> {
         let res = client.execute(self).await?;
-        Ok(CachedChannel::from_channel(res, cache).insert_and_return(cache))
+        Ok(CachedChannel::from((res, cache)).insert_and_return(cache))
     }
 }
 
@@ -195,7 +195,15 @@ impl CachableEndpoint for UpdateCallRegion {
         let region_clone = self.region.clone();
         client.execute(self).await?;
         if let Some(cached_channel) = cache.channels.get(&channel_id) {
-            cached_channel.modify(move |channel| channel.rtc_region = Some(region_clone));
+            cached_channel.modify(move |channel| match &mut channel.data {
+                CachedChannelData::GuildVoice { rtc_region, .. } => {
+                    *rtc_region = region_clone;
+                }
+                CachedChannelData::GuildStageVoice { rtc_region, .. } => {
+                    *rtc_region = region_clone;
+                }
+                _ => {}
+            });
         }
         Ok(())
     }
@@ -274,8 +282,7 @@ impl CachableEndpoint for ListPrivateChannels {
         let res = client.execute(self).await?;
         let mut cached_channels = Vec::with_capacity(res.len());
         for channel in res {
-            cached_channels
-                .push(CachedChannel::from_channel(channel, cache).insert_and_return(cache));
+            cached_channels.push(CachedChannel::from((channel, cache)).insert_and_return(cache));
         }
         Ok(cached_channels)
     }
@@ -289,10 +296,7 @@ impl CachableEndpoint for CreatePrivateChannel {
         client: &Arc<HttpClient>,
         cache: &Arc<Cache>,
     ) -> Result<<Self as CachableEndpoint>::Response, ExecuteEndpointRequestError> {
-        Ok(
-            CachedChannel::from_channel(client.execute(self).await?, cache)
-                .insert_and_return(cache),
-        )
+        Ok(CachedChannel::from((client.execute(self).await?, cache)).insert_and_return(cache))
     }
 }
 

@@ -1,37 +1,33 @@
 use std::{collections::HashMap, sync::Arc};
 
-use atomic_once_cell::AtomicOnceCell;
 use neptunium_http::endpoints::{
     channel::{ActiveGuildThreads, ArchivedThreads, SearchThreadsResponse},
     users::{MutualGuild, UserProfileFullResponse},
 };
 use neptunium_model::{
     channel::{
-        Channel, ChannelType, PermissionOverwrite, VoiceRegion,
-        message::{
+        Channel, ChannelData, ChannelType, ContentWarningLevel, ForumChannelFlags, ForumLayout, ForumPostDefaultReaction, ForumPostSortOrder, ForumTag, ForumTagMatching, PermissionOverwrite, VoiceRegion, message::{
             ChannelMention, Message, MessageCall, MessageFlags, MessageReaction, MessageReference,
             MessageSnapshot, MessageType, StickerItem, attachment::MessageAttachment, embed::Embed,
             nonce::Nonce,
+        }, thread::{
+            ThreadAutoArchiveDuration, ThreadChannel, ThreadChannelData, ThreadFlags, ThreadMember,
+            ThreadMemberFlags, ThreadMetadata, ThreadType,
         },
-        thread::{ThreadChannel, ThreadMember, ThreadMemberFlags},
-    },
-    gateway::payload::incoming::{
+    }, gateway::payload::incoming::{
         ThreadCreate, ThreadListSync, ThreadMemberListItem, ThreadMemberListItemPresence,
         ThreadMemberListUpdate, ThreadMemberUpdate, ThreadMembersUpdate, UserPremiumType,
-    },
-    guild::{
+    }, guild::{
         bans::GuildBan,
         member::{GuildMember, GuildMemberProfile, GuildMemberProfileFlags},
         permissions::{GuildRole, Permissions, RoleIcon},
-    },
-    id::{
-        AtomicId, Id,
+    }, id::{
+        Id,
         marker::{
-            ChannelMarker, GuildMarker, MessageMarker, RoleMarker, UserMarker, WebhookMarker,
+            ChannelMarker, ForumTagMarker, GuildMarker, MessageMarker, RoleMarker, UserMarker,
+            WebhookMarker,
         },
-    },
-    misc::HexColor,
-    user::{PartialUser, UserConnection, UserProfileData, settings::GuildMuteConfiguration},
+    }, misc::{ConstU16, HexColor}, time::duration::{Duration, Seconds}, user::{PartialUser, UserConnection, UserProfileData, settings::GuildMuteConfiguration},
 };
 
 use crate::{
@@ -39,99 +35,988 @@ use crate::{
     gateway::cached_payload::{cache_option_vec, cache_vec},
 };
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CachedChannel {
-    /// The bitrate of the voice channel in bits per second.
-    pub bitrate: Option<i32>,
-    /// `None` if this is a DM channel.
-    pub guild_id: Option<Id<GuildMarker>>,
-    /// The icon hash of the channel (for group DMs).
-    pub icon: Option<String>,
     pub id: Id<ChannelMarker>,
-    pub last_message_id: AtomicOnceCell<AtomicId<MessageMarker>>,
-    pub last_pin_timestamp: Option<jiff::Timestamp>,
-    pub name: Option<String>,
-    /// Custom nicknames for users in this channel (for group DMs).
-    pub nicks: Option<HashMap<Id<UserMarker>, String>>,
-    pub nsfw: Option<bool>,
-    /// The ID of the owner of the channel (for group DMs).
-    pub owner_id: Option<Id<UserMarker>>,
-    pub parent_id: Option<Id<ChannelMarker>>,
-    pub permission_overwrites: Option<Vec<PermissionOverwrite>>,
-    pub position: Option<i32>,
-    pub rate_limit_per_user: Option<i32>,
-    pub recipients: Option<Vec<Cached<PartialUser>>>,
-    pub rtc_region: Option<VoiceRegion>,
-    pub topic: Option<String>,
     pub r#type: ChannelType,
-    pub url: Option<String>,
-    pub user_limit: Option<i32>,
+    pub data: CachedChannelData,
 }
 
-impl CachedChannel {
-    #[must_use]
-    pub fn into_channel(self) -> Channel {
-        let recipients = if let Some(cached_recipients) = self.recipients {
-            let mut recipients = Vec::with_capacity(cached_recipients.len());
-            for recipient in cached_recipients {
-                recipients.push((*(*recipient.load())).clone());
-            }
-            Some(recipients)
-        } else {
-            None
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CachedChannelData {
+    GuildText {
+        guild_id: Id<GuildMarker>,
+        name: String,
+        topic: Option<String>,
+        position: usize,
+        /// The ID of the parent category.
+        parent_id: Option<Id<ChannelMarker>>,
+        last_message_id: Option<Id<MessageMarker>>,
+        // ISO8601
+        last_pin_timestamp: Option<jiff::Timestamp>,
+        // TODO: This could be a HashMap.
+        permission_overwrites: Vec<PermissionOverwrite>,
+        nsfw: bool,
+        nsfw_override: Option<bool>,
+        content_warning_level: ContentWarningLevel,
+        rate_limit_per_user: Option<Duration<Seconds>>,
+        /// Stored but not applied to new threads.
+        default_auto_archive_duration: Option<ThreadAutoArchiveDuration>,
+        default_thread_rate_limit_per_user: Option<Duration<Seconds>>,
+    },
+    Dm {
+        last_message_id: Option<Id<MessageMarker>>,
+        // ISO8601
+        last_pin_timestamp: Option<jiff::Timestamp>,
+        /// The other recipients.
+        recipients: Vec<Cached<PartialUser>>,
+    },
+    GuildVoice {
+        guild_id: Id<GuildMarker>,
+        name: String,
+        topic: Option<String>,
+        position: usize,
+        parent_id: Option<Id<ChannelMarker>>,
+        // TODO: Is this always present in practice?
+        /// The bitrate in bits per second.
+        bitrate: usize,
+        user_limit: Option<Duration<Seconds>>,
+        voice_connection_limit: Option<usize>,
+        rtc_region: VoiceRegion,
+        rtc_p2p: bool,
+        last_message_id: Option<Id<MessageMarker>>,
+        // ISO8601
+        last_pin_timestamp: Option<jiff::Timestamp>,
+        permission_overwrites: Vec<PermissionOverwrite>,
+        nsfw: bool,
+        nsfw_override: Option<bool>,
+        content_warning_level: ContentWarningLevel,
+        rate_limit_per_user: Option<Duration<Seconds>>,
+    },
+    GuildStageVoice {
+        guild_id: Id<GuildMarker>,
+        name: String,
+        topic: Option<String>,
+        position: usize,
+        parent_id: Option<Id<ChannelMarker>>,
+        // TODO: Is this always present in practice?
+        /// The bitrate in bits per second.
+        bitrate: usize,
+        user_limit: Option<Duration<Seconds>>,
+        rtc_region: VoiceRegion,
+        last_message_id: Option<Id<MessageMarker>>,
+        // ISO8601
+        last_pin_timestamp: Option<jiff::Timestamp>,
+        permission_overwrites: Vec<PermissionOverwrite>,
+        nsfw: bool,
+        nsfw_override: Option<bool>,
+        content_warning_level: ContentWarningLevel,
+        rate_limit_per_user: Option<Duration<Seconds>>,
+    },
+    GroupDm {
+        name: Option<String>,
+        /// The icon hash.
+        icon: Option<String>,
+        owner_id: Id<UserMarker>,
+        last_message_id: Option<Id<MessageMarker>>,
+        // ISO8601
+        last_pin_timestamp: Option<jiff::Timestamp>,
+        /// The other recipients.
+        recipients: Vec<Cached<PartialUser>>,
+        // TODO: Is this always present?
+        nsfw: bool,
+        /// `1`-`32` characters.
+        nicks: HashMap<Id<UserMarker>, String>,
+    },
+    GuildCategory {
+        guild_id: Id<GuildMarker>,
+        name: String,
+        position: usize,
+        permission_overwrites: Vec<PermissionOverwrite>,
+        nsfw: bool,
+        nsfw_override: Option<bool>,
+        content_warning_level: ContentWarningLevel,
+    },
+    GuildAnnouncement {
+        guild_id: Id<GuildMarker>,
+        name: String,
+        topic: Option<String>,
+        position: usize,
+        /// The ID of the parent category.
+        parent_id: Option<Id<ChannelMarker>>,
+        last_message_id: Option<Id<MessageMarker>>,
+        // ISO8601
+        last_pin_timestamp: Option<jiff::Timestamp>,
+        // TODO: This could be a HashMap.
+        permission_overwrites: Vec<PermissionOverwrite>,
+        nsfw: bool,
+        nsfw_override: Option<bool>,
+        content_warning_level: ContentWarningLevel,
+        rate_limit_per_user: Option<Duration<Seconds>>,
+        /// Stored but not applied to new threads.
+        default_auto_archive_duration: Option<ThreadAutoArchiveDuration>,
+        default_thread_rate_limit_per_user: Option<Duration<Seconds>>,
+    },
+    AnnouncementThread(CachedThreadChannelData),
+    PublicThread(CachedThreadChannelData),
+    PrivateThread(CachedThreadChannelData),
+    GuildForum {
+        guild_id: Id<GuildMarker>,
+        name: String,
+        topic: Option<String>,
+        position: usize,
+        /// The ID of the parent category.
+        parent_id: Option<Id<ChannelMarker>>,
+        last_message_id: Option<Id<MessageMarker>>,
+        // ISO8601
+        last_pin_timestamp: Option<jiff::Timestamp>,
+        // TODO: This could be a HashMap.
+        permission_overwrites: Vec<PermissionOverwrite>,
+        nsfw: bool,
+        nsfw_override: Option<bool>,
+        content_warning_level: ContentWarningLevel,
+        rate_limit_per_user: Option<Duration<Seconds>>,
+        /// Stored but not applied to new threads.
+        default_auto_archive_duration: Option<ThreadAutoArchiveDuration>,
+        default_thread_rate_limit_per_user: Option<Duration<Seconds>>,
+        available_tags: Vec<ForumTag>,
+        default_reaction_emoji: Option<ForumPostDefaultReaction>,
+        default_sort_order: Option<ForumPostSortOrder>,
+        default_forum_layout: ForumLayout,
+        default_tag_setting: ForumTagMatching,
+        flags: ForumChannelFlags,
+    },
+    GuildMedia {
+        guild_id: Id<GuildMarker>,
+        name: String,
+        topic: Option<String>,
+        position: usize,
+        /// The ID of the parent category.
+        parent_id: Option<Id<ChannelMarker>>,
+        last_message_id: Option<Id<MessageMarker>>,
+        // ISO8601
+        last_pin_timestamp: Option<jiff::Timestamp>,
+        // TODO: This could be a HashMap.
+        permission_overwrites: Vec<PermissionOverwrite>,
+        nsfw: bool,
+        nsfw_override: Option<bool>,
+        content_warning_level: ContentWarningLevel,
+        rate_limit_per_user: Option<Duration<Seconds>>,
+        /// Stored but not applied to new threads.
+        default_auto_archive_duration: Option<ThreadAutoArchiveDuration>,
+        default_thread_rate_limit_per_user: Option<Duration<Seconds>>,
+        available_tags: Vec<ForumTag>,
+        default_reaction_emoji: Option<ForumPostDefaultReaction>,
+        default_sort_order: Option<ForumPostSortOrder>,
+        default_tag_setting: ForumTagMatching,
+        flags: ForumChannelFlags,
+    },
+    GuildLink {
+        guild_id: Id<GuildMarker>,
+        name: String,
+        url: String,
+        position: usize,
+        parent_id: Option<Id<ChannelMarker>>,
+        // TODO: This could be a HashMap.
+        permission_overwrites: Vec<PermissionOverwrite>,
+        nsfw: bool,
+        nsfw_override: Option<bool>,
+        content_warning_level: ContentWarningLevel,
+    },
+    DmPersonalNotes {
+        last_message_id: Option<Id<MessageMarker>>,
+        // ISO8601
+        last_pin_timestamp: Option<jiff::Timestamp>,
+    },
+}
+
+impl From<(Channel, &Arc<Cache>)> for CachedChannel {
+    fn from((value, cache): (Channel, &Arc<Cache>)) -> Self {
+        let (cached_data, r#type) = match value.data {
+            ChannelData::GuildText {
+                r#type: _,
+                guild_id,
+                name,
+                topic,
+                position,
+                parent_id,
+                last_message_id,
+                last_pin_timestamp,
+                permission_overwrites,
+                nsfw,
+                nsfw_override,
+                content_warning_level,
+                rate_limit_per_user,
+                default_auto_archive_duration,
+                default_thread_rate_limit_per_user,
+            } => (
+                CachedChannelData::GuildText {
+                    guild_id,
+                    name,
+                    topic,
+                    position,
+                    parent_id,
+                    last_message_id,
+                    last_pin_timestamp,
+                    permission_overwrites,
+                    nsfw,
+                    nsfw_override,
+                    content_warning_level,
+                    rate_limit_per_user,
+                    default_auto_archive_duration,
+                    default_thread_rate_limit_per_user,
+                },
+                ChannelType::GuildText,
+            ),
+            ChannelData::Dm {
+                r#type: _,
+                last_message_id,
+                last_pin_timestamp,
+                recipients,
+            } => (
+                CachedChannelData::Dm {
+                    last_message_id,
+                    last_pin_timestamp,
+                    recipients: recipients
+                        .into_iter()
+                        .map(|recipient| recipient.insert_and_return(cache))
+                        .collect(),
+                },
+                ChannelType::Dm,
+            ),
+            ChannelData::GuildVoice {
+                r#type: _,
+                guild_id,
+                name,
+                topic,
+                position,
+                parent_id,
+                bitrate,
+                user_limit,
+                voice_connection_limit,
+                rtc_region,
+                rtc_p2p,
+                last_message_id,
+                last_pin_timestamp,
+                permission_overwrites,
+                nsfw,
+                nsfw_override,
+                content_warning_level,
+                rate_limit_per_user,
+            } => (
+                CachedChannelData::GuildVoice {
+                    guild_id,
+                    name,
+                    topic,
+                    position,
+                    parent_id,
+                    bitrate,
+                    user_limit,
+                    voice_connection_limit,
+                    rtc_region,
+                    rtc_p2p,
+                    last_message_id,
+                    last_pin_timestamp,
+                    permission_overwrites,
+                    nsfw,
+                    nsfw_override,
+                    content_warning_level,
+                    rate_limit_per_user,
+                },
+                ChannelType::GuildVoice,
+            ),
+            ChannelData::GuildStageVoice {
+                r#type: _,
+                guild_id,
+                name,
+                topic,
+                position,
+                parent_id,
+                bitrate,
+                user_limit,
+                rtc_region,
+                last_message_id,
+                last_pin_timestamp,
+                permission_overwrites,
+                nsfw,
+                nsfw_override,
+                content_warning_level,
+                rate_limit_per_user,
+            } => (
+                CachedChannelData::GuildStageVoice {
+                    guild_id,
+                    name,
+                    topic,
+                    position,
+                    parent_id,
+                    bitrate,
+                    user_limit,
+                    rtc_region,
+                    last_message_id,
+                    last_pin_timestamp,
+                    permission_overwrites,
+                    nsfw,
+                    nsfw_override,
+                    content_warning_level,
+                    rate_limit_per_user,
+                },
+                ChannelType::GuildStageVoice,
+            ),
+            ChannelData::GroupDm {
+                r#type: _,
+                name,
+                icon,
+                owner_id,
+                last_message_id,
+                last_pin_timestamp,
+                recipients,
+                nsfw,
+                nicks,
+            } => (
+                CachedChannelData::GroupDm {
+                    name,
+                    icon,
+                    owner_id,
+                    last_message_id,
+                    last_pin_timestamp,
+                    recipients: recipients
+                        .into_iter()
+                        .map(|recipient| recipient.insert_and_return(cache))
+                        .collect(),
+                    nsfw,
+                    nicks,
+                },
+                ChannelType::GroupDm,
+            ),
+            ChannelData::GuildCategory {
+                r#type: _,
+                guild_id,
+                name,
+                position,
+                permission_overwrites,
+                nsfw,
+                nsfw_override,
+                content_warning_level,
+            } => (
+                CachedChannelData::GuildCategory {
+                    guild_id,
+                    name,
+                    position,
+                    permission_overwrites,
+                    nsfw,
+                    nsfw_override,
+                    content_warning_level,
+                },
+                ChannelType::GuildCategory,
+            ),
+            ChannelData::GuildAnnouncement {
+                r#type: _,
+                guild_id,
+                name,
+                topic,
+                position,
+                parent_id,
+                last_message_id,
+                last_pin_timestamp,
+                permission_overwrites,
+                nsfw,
+                nsfw_override,
+                content_warning_level,
+                rate_limit_per_user,
+                default_auto_archive_duration,
+                default_thread_rate_limit_per_user,
+            } => (
+                CachedChannelData::GuildAnnouncement {
+                    guild_id,
+                    name,
+                    topic,
+                    position,
+                    parent_id,
+                    last_message_id,
+                    last_pin_timestamp,
+                    permission_overwrites,
+                    nsfw,
+                    nsfw_override,
+                    content_warning_level,
+                    rate_limit_per_user,
+                    default_auto_archive_duration,
+                    default_thread_rate_limit_per_user,
+                },
+                ChannelType::GuildAnnouncement,
+            ),
+            ChannelData::AnnouncementThread { r#type: _, thread } => (
+                CachedChannelData::AnnouncementThread((thread, cache).into()),
+                ChannelType::AnnouncementThread,
+            ),
+            ChannelData::PublicThread { r#type: _, thread } => (
+                CachedChannelData::PublicThread((thread, cache).into()),
+                ChannelType::PublicThread,
+            ),
+            ChannelData::PrivateThread { r#type: _, thread } => (
+                CachedChannelData::PrivateThread((thread, cache).into()),
+                ChannelType::PrivateThread,
+            ),
+            ChannelData::GuildForum {
+                r#type: _,
+                guild_id,
+                name,
+                topic,
+                position,
+                parent_id,
+                last_message_id,
+                last_pin_timestamp,
+                permission_overwrites,
+                nsfw,
+                nsfw_override,
+                content_warning_level,
+                rate_limit_per_user,
+                default_auto_archive_duration,
+                default_thread_rate_limit_per_user,
+                available_tags,
+                default_reaction_emoji,
+                default_sort_order,
+                default_forum_layout,
+                default_tag_setting,
+                flags,
+            } => (
+                CachedChannelData::GuildForum {
+                    guild_id,
+                    name,
+                    topic,
+                    position,
+                    parent_id,
+                    last_message_id,
+                    last_pin_timestamp,
+                    permission_overwrites,
+                    nsfw,
+                    nsfw_override,
+                    content_warning_level,
+                    rate_limit_per_user,
+                    default_auto_archive_duration,
+                    default_thread_rate_limit_per_user,
+                    available_tags,
+                    default_reaction_emoji,
+                    default_sort_order,
+                    default_forum_layout,
+                    default_tag_setting,
+                    flags,
+                },
+                ChannelType::GuildForum,
+            ),
+            ChannelData::GuildMedia {
+                r#type: _,
+                guild_id,
+                name,
+                topic,
+                position,
+                parent_id,
+                last_message_id,
+                last_pin_timestamp,
+                permission_overwrites,
+                nsfw,
+                nsfw_override,
+                content_warning_level,
+                rate_limit_per_user,
+                default_auto_archive_duration,
+                default_thread_rate_limit_per_user,
+                available_tags,
+                default_reaction_emoji,
+                default_sort_order,
+                default_tag_setting,
+                flags,
+            } => (
+                CachedChannelData::GuildMedia {
+                    guild_id,
+                    name,
+                    topic,
+                    position,
+                    parent_id,
+                    last_message_id,
+                    last_pin_timestamp,
+                    permission_overwrites,
+                    nsfw,
+                    nsfw_override,
+                    content_warning_level,
+                    rate_limit_per_user,
+                    default_auto_archive_duration,
+                    default_thread_rate_limit_per_user,
+                    available_tags,
+                    default_reaction_emoji,
+                    default_sort_order,
+                    default_tag_setting,
+                    flags,
+                },
+                ChannelType::GuildMedia,
+            ),
+            ChannelData::GuildLink {
+                r#type: _,
+                guild_id,
+                name,
+                url,
+                position,
+                parent_id,
+                permission_overwrites,
+                nsfw,
+                nsfw_override,
+                content_warning_level,
+            } => (
+                CachedChannelData::GuildLink {
+                    guild_id,
+                    name,
+                    url,
+                    position,
+                    parent_id,
+                    permission_overwrites,
+                    nsfw,
+                    nsfw_override,
+                    content_warning_level,
+                },
+                ChannelType::GuildLink,
+            ),
+            ChannelData::DmPersonalNotes {
+                r#type: _,
+                last_message_id,
+                last_pin_timestamp,
+            } => (
+                CachedChannelData::DmPersonalNotes {
+                    last_message_id,
+                    last_pin_timestamp,
+                },
+                ChannelType::DmPersonalNotes,
+            ),
         };
 
-        Channel {
-            bitrate: self.bitrate,
-            guild_id: self.guild_id,
-            icon: self.icon,
-            id: self.id,
-            last_message_id: self.last_message_id.into_inner().map(Into::into),
-            last_pin_timestamp: self.last_pin_timestamp,
-            name: self.name,
-            nicks: self.nicks,
-            nsfw: self.nsfw,
-            owner_id: self.owner_id,
-            parent_id: self.parent_id,
-            permission_overwrites: self.permission_overwrites,
-            position: self.position,
-            rate_limit_per_user: self.rate_limit_per_user,
-            recipients,
-            rtc_region: self.rtc_region,
-            topic: self.topic,
-            r#type: self.r#type,
-            url: self.url,
-            user_limit: self.user_limit,
+        Self {
+            id: value.id,
+            r#type,
+            data: cached_data,
         }
     }
+}
 
-    #[must_use]
-    pub fn from_channel(value: Channel, cache: &Arc<Cache>) -> Self {
-        let recipients = cache_option_vec!(value.recipients, cache);
-        Self {
-            bitrate: value.bitrate,
-            guild_id: value.guild_id,
-            icon: value.icon,
-            id: value.id,
-            last_message_id: match value.last_message_id {
-                Some(id) => AtomicOnceCell::from(AtomicId::from(id)),
-                None => AtomicOnceCell::new(),
+impl From<CachedChannel> for Channel {
+    fn from(value: CachedChannel) -> Self {
+        let data = match value.data {
+            CachedChannelData::GuildText {
+                guild_id,
+                name,
+                topic,
+                position,
+                parent_id,
+                last_message_id,
+                last_pin_timestamp,
+                permission_overwrites,
+                nsfw,
+                nsfw_override,
+                content_warning_level,
+                rate_limit_per_user,
+                default_auto_archive_duration,
+                default_thread_rate_limit_per_user,
+            } => ChannelData::GuildText {
+                r#type: ConstU16::<0>,
+                guild_id,
+                name,
+                topic,
+                position,
+                parent_id,
+                last_message_id,
+                last_pin_timestamp,
+                permission_overwrites,
+                nsfw,
+                nsfw_override,
+                content_warning_level,
+                rate_limit_per_user,
+                default_auto_archive_duration,
+                default_thread_rate_limit_per_user,
             },
-            last_pin_timestamp: value.last_pin_timestamp,
+            CachedChannelData::Dm {
+                last_message_id,
+                last_pin_timestamp,
+                recipients,
+            } => ChannelData::Dm {
+                r#type: ConstU16::<1>,
+                last_message_id,
+                last_pin_timestamp,
+                recipients: recipients
+                    .into_iter()
+                    .map(|recipient| recipient.clone_inner())
+                    .collect(),
+            },
+            CachedChannelData::GuildVoice {
+                guild_id,
+                name,
+                topic,
+                position,
+                parent_id,
+                bitrate,
+                user_limit,
+                voice_connection_limit,
+                rtc_region,
+                rtc_p2p,
+                last_message_id,
+                last_pin_timestamp,
+                permission_overwrites,
+                nsfw,
+                nsfw_override,
+                content_warning_level,
+                rate_limit_per_user,
+            } => ChannelData::GuildVoice {
+                r#type: ConstU16::<2>,
+                guild_id,
+                name,
+                topic,
+                position,
+                parent_id,
+                bitrate,
+                user_limit,
+                voice_connection_limit,
+                rtc_region,
+                rtc_p2p,
+                last_message_id,
+                last_pin_timestamp,
+                permission_overwrites,
+                nsfw,
+                nsfw_override,
+                content_warning_level,
+                rate_limit_per_user,
+            },
+            CachedChannelData::GuildStageVoice {
+                guild_id,
+                name,
+                topic,
+                position,
+                parent_id,
+                bitrate,
+                user_limit,
+                rtc_region,
+                last_message_id,
+                last_pin_timestamp,
+                permission_overwrites,
+                nsfw,
+                nsfw_override,
+                content_warning_level,
+                rate_limit_per_user,
+            } => ChannelData::GuildStageVoice {
+                r#type: ConstU16::<13>,
+                guild_id,
+                name,
+                topic,
+                position,
+                parent_id,
+                bitrate,
+                user_limit,
+                rtc_region,
+                last_message_id,
+                last_pin_timestamp,
+                permission_overwrites,
+                nsfw,
+                nsfw_override,
+                content_warning_level,
+                rate_limit_per_user,
+            },
+            CachedChannelData::GroupDm {
+                name,
+                icon,
+                owner_id,
+                last_message_id,
+                last_pin_timestamp,
+                recipients,
+                nsfw,
+                nicks,
+            } => ChannelData::GroupDm {
+                r#type: ConstU16::<3>,
+                name,
+                icon,
+                owner_id,
+                last_message_id,
+                last_pin_timestamp,
+                recipients: recipients
+                    .into_iter()
+                    .map(|recipient| recipient.clone_inner())
+                    .collect(),
+                nsfw,
+                nicks,
+            },
+            CachedChannelData::GuildCategory {
+                guild_id,
+                name,
+                position,
+                permission_overwrites,
+                nsfw,
+                nsfw_override,
+                content_warning_level,
+            } => ChannelData::GuildCategory {
+                r#type: ConstU16::<4>,
+                guild_id,
+                name,
+                position,
+                permission_overwrites,
+                nsfw,
+                nsfw_override,
+                content_warning_level,
+            },
+            CachedChannelData::GuildAnnouncement {
+                guild_id,
+                name,
+                topic,
+                position,
+                parent_id,
+                last_message_id,
+                last_pin_timestamp,
+                permission_overwrites,
+                nsfw,
+                nsfw_override,
+                content_warning_level,
+                rate_limit_per_user,
+                default_auto_archive_duration,
+                default_thread_rate_limit_per_user,
+            } => ChannelData::GuildAnnouncement {
+                r#type: ConstU16::<5>,
+                guild_id,
+                name,
+                topic,
+                position,
+                parent_id,
+                last_message_id,
+                last_pin_timestamp,
+                permission_overwrites,
+                nsfw,
+                nsfw_override,
+                content_warning_level,
+                rate_limit_per_user,
+                default_auto_archive_duration,
+                default_thread_rate_limit_per_user,
+            },
+            CachedChannelData::AnnouncementThread(thread) => ChannelData::AnnouncementThread {
+                r#type: ConstU16::<10>,
+                thread: thread.into(),
+            },
+            CachedChannelData::PublicThread(thread) => ChannelData::PublicThread {
+                r#type: ConstU16::<11>,
+                thread: thread.into(),
+            },
+            CachedChannelData::PrivateThread(thread) => ChannelData::PrivateThread {
+                r#type: ConstU16::<12>,
+                thread: thread.into(),
+            },
+            CachedChannelData::GuildForum {
+                guild_id,
+                name,
+                topic,
+                position,
+                parent_id,
+                last_message_id,
+                last_pin_timestamp,
+                permission_overwrites,
+                nsfw,
+                nsfw_override,
+                content_warning_level,
+                rate_limit_per_user,
+                default_auto_archive_duration,
+                default_thread_rate_limit_per_user,
+                available_tags,
+                default_reaction_emoji,
+                default_sort_order,
+                default_forum_layout,
+                default_tag_setting,
+                flags,
+            } => ChannelData::GuildForum {
+                r#type: ConstU16::<15>,
+                guild_id,
+                name,
+                topic,
+                position,
+                parent_id,
+                last_message_id,
+                last_pin_timestamp,
+                permission_overwrites,
+                nsfw,
+                nsfw_override,
+                content_warning_level,
+                rate_limit_per_user,
+                default_auto_archive_duration,
+                default_thread_rate_limit_per_user,
+                available_tags,
+                default_reaction_emoji,
+                default_sort_order,
+                default_forum_layout,
+                default_tag_setting,
+                flags,
+            },
+            CachedChannelData::GuildMedia {
+                guild_id,
+                name,
+                topic,
+                position,
+                parent_id,
+                last_message_id,
+                last_pin_timestamp,
+                permission_overwrites,
+                nsfw,
+                nsfw_override,
+                content_warning_level,
+                rate_limit_per_user,
+                default_auto_archive_duration,
+                default_thread_rate_limit_per_user,
+                available_tags,
+                default_reaction_emoji,
+                default_sort_order,
+                default_tag_setting,
+                flags,
+            } => ChannelData::GuildMedia {
+                r#type: ConstU16::<16>,
+                guild_id,
+                name,
+                topic,
+                position,
+                parent_id,
+                last_message_id,
+                last_pin_timestamp,
+                permission_overwrites,
+                nsfw,
+                nsfw_override,
+                content_warning_level,
+                rate_limit_per_user,
+                default_auto_archive_duration,
+                default_thread_rate_limit_per_user,
+                available_tags,
+                default_reaction_emoji,
+                default_sort_order,
+                default_tag_setting,
+                flags,
+            },
+            CachedChannelData::GuildLink {
+                guild_id,
+                name,
+                url,
+                position,
+                parent_id,
+                permission_overwrites,
+                nsfw,
+                nsfw_override,
+                content_warning_level,
+            } => ChannelData::GuildLink {
+                r#type: ConstU16::<998>,
+                guild_id,
+                name,
+                url,
+                position,
+                parent_id,
+                permission_overwrites,
+                nsfw,
+                nsfw_override,
+                content_warning_level,
+            },
+            CachedChannelData::DmPersonalNotes {
+                last_message_id,
+                last_pin_timestamp,
+            } => ChannelData::DmPersonalNotes {
+                r#type: ConstU16::<999>,
+                last_message_id,
+                last_pin_timestamp,
+            },
+        };
+
+        Self { id: value.id, data }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CachedThreadChannel {
+    pub r#type: ThreadType,
+    /// A thread started from a message has the ID of that message.
+    pub id: Id<ChannelMarker>,
+    pub data: CachedThreadChannelData,
+}
+
+impl From<(ThreadChannel, &Arc<Cache>)> for CachedThreadChannel {
+    fn from((value, cache): (ThreadChannel, &Arc<Cache>)) -> Self {
+        Self {
+            r#type: value.r#type,
+            id: value.id,
+            data: (value.data, cache).into(),
+        }
+    }
+}
+
+impl From<CachedThreadChannel> for ThreadChannel {
+    fn from(value: CachedThreadChannel) -> Self {
+        Self {
+            id: value.id,
+            r#type: value.r#type,
+            data: value.data.into(),
+        }
+    }
+}
+
+/// Does not include `type` and `id`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CachedThreadChannelData {
+    pub guild_id: Id<GuildMarker>,
+    pub name: String,
+    pub owner_id: Id<UserMarker>,
+    /// The parent channel.
+    pub parent_id: Id<ChannelMarker>,
+    pub last_message_id: Option<Id<MessageMarker>>,
+    // ISO8601
+    pub last_pin_timestamp: Option<jiff::Timestamp>,
+    pub rate_limit_per_user: Option<Duration<Seconds>>,
+    pub flags: ThreadFlags,
+    pub thread_metadata: ThreadMetadata,
+    /// The number of messages in the thread.
+    pub message_count: usize,
+    /// The number of messages ever sent in the thread.
+    pub total_message_sent: usize,
+    /// Counted up to `50`.
+    pub member_count: usize,
+    pub applied_tags: Option<Vec<Id<ForumTagMarker>>>,
+    /// IDs of the latest members to join a forum post.
+    pub member_ids_preview: Option<Vec<Id<UserMarker>>>,
+    pub member: Option<CachedThreadMember>,
+}
+
+impl From<(ThreadChannelData, &Arc<Cache>)> for CachedThreadChannelData {
+    fn from((value, cache): (ThreadChannelData, &Arc<Cache>)) -> Self {
+        Self {
+            guild_id: value.guild_id,
             name: value.name,
-            nicks: value.nicks,
-            nsfw: value.nsfw,
             owner_id: value.owner_id,
             parent_id: value.parent_id,
-            permission_overwrites: value.permission_overwrites,
-            position: value.position,
+            last_message_id: value.last_message_id,
+            last_pin_timestamp: value.last_pin_timestamp,
             rate_limit_per_user: value.rate_limit_per_user,
-            recipients,
-            rtc_region: value.rtc_region,
-            topic: value.topic,
-            r#type: value.r#type,
-            url: value.url,
-            user_limit: value.user_limit,
+            flags: value.flags,
+            thread_metadata: value.thread_metadata,
+            message_count: value.message_count,
+            total_message_sent: value.total_message_sent,
+            member_count: value.member_count,
+            applied_tags: value.applied_tags,
+            member_ids_preview: value.member_ids_preview,
+            member: value
+                .member
+                .map(|member| (member, value.guild_id, cache).into()),
+        }
+    }
+}
+
+impl From<CachedThreadChannelData> for ThreadChannelData {
+    fn from(value: CachedThreadChannelData) -> Self {
+        Self {
+            guild_id: value.guild_id,
+            name: value.name,
+            owner_id: value.owner_id,
+            parent_id: value.parent_id,
+            last_message_id: value.last_message_id,
+            last_pin_timestamp: value.last_pin_timestamp,
+            rate_limit_per_user: value.rate_limit_per_user,
+            flags: value.flags,
+            thread_metadata: value.thread_metadata,
+            message_count: value.message_count,
+            total_message_sent: value.total_message_sent,
+            member_count: value.member_count,
+            applied_tags: value.applied_tags,
+            member_ids_preview: value.member_ids_preview,
+            member: value.member.map(Into::into),
         }
     }
 }
@@ -508,7 +1393,7 @@ impl From<(ThreadCreate, &Arc<Cache>)> for CachedThreadCreate {
         Self {
             member: event
                 .member
-                .map(|member| (member, event.thread.guild_id, cache).into()),
+                .map(|member| (member, event.thread.data.guild_id, cache).into()),
             thread: event.thread.insert_and_return(cache),
             newly_created: event.newly_created,
         }
@@ -680,7 +1565,7 @@ pub struct CachedActiveGuildThreads {
 
 impl From<(ActiveGuildThreads, &Arc<Cache>)> for CachedActiveGuildThreads {
     fn from((res, cache): (ActiveGuildThreads, &Arc<Cache>)) -> Self {
-        let guild_id = res.threads.first().map(|thread| thread.guild_id);
+        let guild_id = res.threads.first().map(|thread| thread.data.guild_id);
         if let Some(guild_id) = guild_id {
             Self {
                 threads: res
@@ -731,7 +1616,7 @@ pub struct CachedArchivedThreads {
 
 impl From<(ArchivedThreads, &Arc<Cache>)> for CachedArchivedThreads {
     fn from((res, cache): (ArchivedThreads, &Arc<Cache>)) -> Self {
-        let guild_id = res.threads.first().map(|thread| thread.guild_id);
+        let guild_id = res.threads.first().map(|thread| thread.data.guild_id);
         if let Some(guild_id) = guild_id {
             Self {
                 threads: res
@@ -784,7 +1669,7 @@ pub struct CachedSearchThreadsResponse {
 
 impl From<(SearchThreadsResponse, &Arc<Cache>)> for CachedSearchThreadsResponse {
     fn from((res, cache): (SearchThreadsResponse, &Arc<Cache>)) -> Self {
-        let guild_id = res.threads.first().map(|thread| thread.guild_id);
+        let guild_id = res.threads.first().map(|thread| thread.data.guild_id);
         if let Some(guild_id) = guild_id {
             Self {
                 threads: res

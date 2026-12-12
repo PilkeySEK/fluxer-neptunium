@@ -1108,7 +1108,6 @@ dependencies = [
  "reqwest",
  "serde",
  "serde-bool",
- "serde-constant",
  "serde_json",
  "serde_path_to_error",
  "serde_qs",
@@ -1656,15 +1655,6 @@ name = "serde-bool"
 version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0f8af96e39a3f8227fd52a0c2b86889df3cd37d0706b54296a33dfadf11c198c"
-dependencies = [
- "serde",
-]
-
-[[package]]
-name = "serde-constant"
-version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "301d0de95fe56444b1ea1ee62363452b756fe715fb4eab505be16b906599b47e"
 dependencies = [
  "serde",
 ]
