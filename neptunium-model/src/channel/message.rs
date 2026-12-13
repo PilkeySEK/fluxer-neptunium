@@ -4,13 +4,18 @@ use serde_repr::{Deserialize_repr, Serialize_repr};
 
 use crate::{
     channel::{
-        ChannelType, message::{attachment::MessageAttachment, embed::Embed, nonce::Nonce}, thread::ThreadChannel,
-    }, id::{
+        ChannelType,
+        message::{attachment::MessageAttachment, embed::Embed, nonce::Nonce},
+        thread::ThreadChannel,
+    },
+    id::{
         Id,
         marker::{
             ChannelMarker, EmojiMarker, MessageMarker, RoleMarker, StickerMarker, WebhookMarker,
         },
-    }, misc::serde_bitflags, user::PartialUser,
+    },
+    misc::serde_bitflags,
+    user::PartialUser,
 };
 
 pub mod attachment;

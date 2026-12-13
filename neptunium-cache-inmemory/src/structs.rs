@@ -6,28 +6,38 @@ use neptunium_http::endpoints::{
 };
 use neptunium_model::{
     channel::{
-        Channel, ChannelData, ChannelType, ContentWarningLevel, ForumChannelFlags, ForumLayout, ForumPostDefaultReaction, ForumPostSortOrder, ForumTag, ForumTagMatching, PermissionOverwrite, VoiceRegion, message::{
+        Channel, ChannelData, ChannelType, ContentWarningLevel, ForumChannelFlags, ForumLayout,
+        ForumPostDefaultReaction, ForumPostSortOrder, ForumTag, ForumTagMatching,
+        PermissionOverwrite, VoiceRegion,
+        message::{
             ChannelMention, Message, MessageCall, MessageFlags, MessageReaction, MessageReference,
             MessageSnapshot, MessageType, StickerItem, attachment::MessageAttachment, embed::Embed,
             nonce::Nonce,
-        }, thread::{
+        },
+        thread::{
             ThreadAutoArchiveDuration, ThreadChannel, ThreadChannelData, ThreadFlags, ThreadMember,
             ThreadMemberFlags, ThreadMetadata, ThreadType,
         },
-    }, gateway::payload::incoming::{
+    },
+    gateway::payload::incoming::{
         ThreadCreate, ThreadListSync, ThreadMemberListItem, ThreadMemberListItemPresence,
         ThreadMemberListUpdate, ThreadMemberUpdate, ThreadMembersUpdate, UserPremiumType,
-    }, guild::{
+    },
+    guild::{
         bans::GuildBan,
         member::{GuildMember, GuildMemberProfile, GuildMemberProfileFlags},
         permissions::{GuildRole, Permissions, RoleIcon},
-    }, id::{
+    },
+    id::{
         Id,
         marker::{
             ChannelMarker, ForumTagMarker, GuildMarker, MessageMarker, RoleMarker, UserMarker,
             WebhookMarker,
         },
-    }, misc::{ConstU16, HexColor}, time::duration::{Duration, Seconds}, user::{PartialUser, UserConnection, UserProfileData, settings::GuildMuteConfiguration},
+    },
+    misc::{ConstU16, HexColor},
+    time::duration::{Duration, Seconds},
+    user::{PartialUser, UserConnection, UserProfileData, settings::GuildMuteConfiguration},
 };
 
 use crate::{

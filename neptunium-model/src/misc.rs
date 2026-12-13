@@ -1,4 +1,7 @@
-use serde::{Deserialize, Serialize, de::{Expected, Unexpected}};
+use serde::{
+    Deserialize, Serialize,
+    de::{Expected, Unexpected},
+};
 
 /// A hexadecimal color represented as a `u32`. Colors in the API are usually represented by numbers.
 #[derive(Serialize, Deserialize, Copy, Clone, Debug, PartialEq, Eq)]

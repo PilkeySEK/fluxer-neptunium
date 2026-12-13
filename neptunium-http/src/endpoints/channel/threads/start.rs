@@ -2,10 +2,13 @@ use neptunium_model::{
     channel::{
         message::{Message, MessageFlags, attachment::PreUploadedAttachment, embed::RichEmbed},
         thread::{ThreadAutoArchiveDuration, ThreadChannel, ThreadType},
-    }, id::{
+    },
+    id::{
         Id,
         marker::{ChannelMarker, ForumTagMarker, StickerMarker},
-    }, misc::ConstU16, time::duration::{Duration, Seconds},
+    },
+    misc::ConstU16,
+    time::duration::{Duration, Seconds},
 };
 use reqwest::Method;
 use serde::{Deserialize, Serialize};

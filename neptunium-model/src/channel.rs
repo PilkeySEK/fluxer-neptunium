@@ -1,17 +1,26 @@
-use std::collections::HashMap;
+use std::{
+    collections::HashMap,
+    num::NonZeroUsize,
+    ops::{Deref, DerefMut},
+};
 
 use serde::{Deserialize, Serialize, de::Unexpected, ser::SerializeStruct};
 use serde_json::Value;
 use serde_repr::{Deserialize_repr, Serialize_repr};
 
 use crate::{
-    channel::thread::{ThreadAutoArchiveDuration, ThreadChannelData}, guild::permissions::Permissions, id::{
+    channel::thread::{ThreadAutoArchiveDuration, ThreadChannelData},
+    guild::permissions::Permissions,
+    id::{
         Id,
         marker::{
             ChannelMarker, EmojiMarker, ForumTagMarker, GenericMarker, GuildMarker, MessageMarker,
             RoleMarker, UserMarker, WebhookMarker,
         },
-    }, misc::{ConstU16, serde_bitflags}, time::duration::{Duration, Seconds}, user::PartialUser,
+    },
+    misc::{ConstU16, serde_bitflags},
+    time::duration::{Duration, Seconds},
+    user::PartialUser,
 };
 
 pub mod message;
@@ -375,6 +384,7 @@ pub enum ChannelData {
         default_auto_archive_duration: Option<ThreadAutoArchiveDuration>,
         #[serde(skip_serializing_if = "Option::is_none")]
         default_thread_rate_limit_per_user: Option<Duration<Seconds>>,
+        moderators_see_anonymous_votes: bool,
     },
     Dm {
         #[serde(rename = "type")]
@@ -396,8 +406,8 @@ pub enum ChannelData {
         // TODO: Is this always present in practice?
         /// The bitrate in bits per second.
         bitrate: usize,
-        #[serde(with = "crate::serde_utils::zero_is_option_duration_seconds")]
-        user_limit: Option<Duration<Seconds>>,
+        #[serde(with = "crate::serde_utils::zero_is_option_usize")]
+        user_limit: Option<NonZeroUsize>,
         voice_connection_limit: Option<usize>,
         rtc_region: VoiceRegion,
         rtc_p2p: bool,
@@ -411,6 +421,7 @@ pub enum ChannelData {
         content_warning_level: ContentWarningLevel,
         #[serde(with = "crate::serde_utils::zero_is_option_duration_seconds")]
         rate_limit_per_user: Option<Duration<Seconds>>,
+        moderators_see_anonymous_votes: bool,
     },
     GuildStageVoice {
         #[serde(rename = "type")]
@@ -423,8 +434,8 @@ pub enum ChannelData {
         // TODO: Is this always present in practice?
         /// The bitrate in bits per second.
         bitrate: usize,
-        #[serde(with = "crate::serde_utils::zero_is_option_duration_seconds")]
-        user_limit: Option<Duration<Seconds>>,
+        #[serde(with = "crate::serde_utils::zero_is_option_usize")]
+        user_limit: Option<NonZeroUsize>,
         rtc_region: VoiceRegion,
         last_message_id: Option<Id<MessageMarker>>,
         // ISO8601
@@ -493,6 +504,7 @@ pub enum ChannelData {
         default_auto_archive_duration: Option<ThreadAutoArchiveDuration>,
         #[serde(skip_serializing_if = "Option::is_none")]
         default_thread_rate_limit_per_user: Option<Duration<Seconds>>,
+        moderators_see_anonymous_votes: bool,
     },
     AnnouncementThread {
         #[serde(rename = "type")]
@@ -543,6 +555,7 @@ pub enum ChannelData {
         default_forum_layout: ForumLayout,
         default_tag_setting: ForumTagMatching,
         flags: ForumChannelFlags,
+        moderators_see_anonymous_votes: bool,
     },
     GuildMedia {
         #[serde(rename = "type")]
@@ -574,6 +587,7 @@ pub enum ChannelData {
         default_sort_order: Option<ForumPostSortOrder>,
         default_tag_setting: ForumTagMatching,
         flags: ForumChannelFlags,
+        moderators_see_anonymous_votes: bool,
     },
     GuildLink {
         #[serde(rename = "type")]
@@ -597,6 +611,254 @@ pub enum ChannelData {
         // ISO8601
         last_pin_timestamp: Option<jiff::Timestamp>,
     },
+}
+
+impl Deref for Channel {
+    type Target = ChannelData;
+    fn deref(&self) -> &Self::Target {
+        &self.data
+    }
+}
+
+impl DerefMut for Channel {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.data
+    }
+}
+
+macro_rules! gen_getters {
+    ($name:ident, $name_mut:ident; $ty:ty; $($contains:ident),+; $($doesnt_contain:ident),+ $(; $($special_contains:pat),+)?) => {
+        pub fn $name(&self) -> Option<&$ty> {
+            match self {
+                $(
+                    ChannelData::$contains { $name, .. }
+                )|+ $(| $($special_contains)|+)? => { Some($name) },
+                $(
+                    ChannelData::$doesnt_contain { .. }
+                )|+ => { None },
+            }
+        }
+
+        pub fn $name_mut(&mut self) -> Option<&mut $ty> {
+            match self {
+                $(
+                    ChannelData::$contains { $name, .. }
+                )|+ $(| $($special_contains)|+)? => { Some($name) },
+                $(
+                    ChannelData::$doesnt_contain { .. }
+                )|+ => { None },
+            }
+        }
+    };
+    (!double_option; $name:ident, $name_mut:ident; $ty:ty; $($contains:ident),+; $($doesnt_contain:ident),+ $(; $($special_contains:pat),+ $(=> $($special_doesnt_contain:pat),+)?)?) => {
+        pub fn $name(&self) -> Option<&$ty> {
+            match self {
+                $(
+                    ChannelData::$contains { $name: Some($name), .. }
+                )|+ $(| $($special_contains)|+)? => { Some($name) },
+                $(
+                    ChannelData::$doesnt_contain { .. }
+                )|+ | $(
+                    ChannelData::$contains { $name: None, .. }
+                )|+ $($(| $($special_doesnt_contain)|+)?)? => { None },
+            }
+        }
+
+        pub fn $name_mut(&mut self) -> Option<&mut $ty> {
+            match self {
+                $(
+                    ChannelData::$contains { $name: Some($name), .. }
+                )|+ $(| $($special_contains)|+)? => { Some($name) },
+                $(
+                    ChannelData::$doesnt_contain { .. }
+                )|+ | $(
+                    ChannelData::$contains { $name: None, .. }
+                )|+ $($(| $($special_doesnt_contain)|+)?)? => { None },
+            }
+        }
+    };
+}
+
+impl ChannelData {
+    gen_getters!(
+        guild_id,
+        guild_id_mut;
+        Id<GuildMarker>;
+        GuildText, GuildVoice, GuildStageVoice, GuildCategory, GuildAnnouncement, GuildForum, GuildMedia, GuildLink;
+        Dm, GroupDm, DmPersonalNotes;
+        Self::AnnouncementThread { thread: ThreadChannelData { guild_id, .. }, .. }, Self::PublicThread { thread: ThreadChannelData { guild_id, .. }, .. }, Self::PrivateThread { thread: ThreadChannelData { guild_id, .. }, .. }
+    );
+    gen_getters!(
+        name,
+        name_mut;
+        String;
+        GuildText, GuildVoice, GuildStageVoice, GuildCategory, GuildAnnouncement, GuildForum, GuildMedia, GuildLink;
+        Dm, GroupDm, DmPersonalNotes;
+        Self::AnnouncementThread { thread: ThreadChannelData { name, .. }, .. }, Self::PublicThread { thread: ThreadChannelData { name, .. }, .. }, Self::PrivateThread { thread: ThreadChannelData { name, .. }, .. }
+    );
+    gen_getters!(
+        !double_option;
+        topic,
+        topic_mut;
+        String;
+        GuildText, GuildVoice, GuildStageVoice, GuildAnnouncement, GuildForum, GuildMedia;
+        Dm, GroupDm, DmPersonalNotes, AnnouncementThread, PublicThread, PrivateThread, GuildCategory, GuildLink
+    );
+    gen_getters!(
+        url,
+        url_mut;
+        String;
+        GuildLink;
+        GuildText, GuildVoice, GuildStageVoice, GuildAnnouncement, GuildForum, GuildMedia, Dm, GroupDm, DmPersonalNotes, AnnouncementThread, PublicThread, PrivateThread, GuildCategory
+    );
+    gen_getters!(
+        !double_option;
+        icon,
+        icon_mut;
+        String;
+        GroupDm;
+        GuildText, GuildVoice, GuildStageVoice, GuildAnnouncement, GuildForum, GuildMedia, Dm, DmPersonalNotes, AnnouncementThread, PublicThread, PrivateThread, GuildCategory, GuildLink
+    );
+    gen_getters!(
+        owner_id,
+        owner_id_mut;
+        Id<UserMarker>;
+        GroupDm;
+        GuildText, GuildVoice, GuildStageVoice, GuildAnnouncement, GuildForum, GuildMedia, Dm, DmPersonalNotes, GuildCategory, GuildLink;
+        Self::AnnouncementThread { thread: ThreadChannelData { owner_id, .. }, .. }, Self::PublicThread { thread: ThreadChannelData { owner_id, .. }, .. }, Self::PrivateThread { thread: ThreadChannelData { owner_id, .. }, .. }
+    );
+    gen_getters!(
+        position,
+        position_mut;
+        usize;
+        GuildText, GuildVoice, GuildStageVoice, GuildAnnouncement, GuildForum, GuildMedia, GuildCategory, GuildLink;
+        GroupDm, Dm, DmPersonalNotes, AnnouncementThread, PublicThread, PrivateThread
+    );
+    gen_getters!(
+        !double_option;
+        parent_id,
+        parent_id_mut;
+        Id<ChannelMarker>;
+        GuildText, GuildVoice, GuildStageVoice, GuildAnnouncement, GuildForum, GuildMedia, GuildLink;
+        Dm, GroupDm, DmPersonalNotes, GuildCategory;
+        Self::AnnouncementThread { thread: ThreadChannelData { parent_id, .. }, .. }, Self::PublicThread { thread: ThreadChannelData { parent_id, .. }, .. }, Self::PrivateThread { thread: ThreadChannelData { parent_id, .. }, .. }
+    );
+    gen_getters!(
+        bitrate,
+        bitrate_mut;
+        usize;
+        GuildVoice, GuildStageVoice;
+        GuildText, GuildAnnouncement, GuildForum, GuildMedia, GuildLink, Dm, GroupDm, DmPersonalNotes, GuildCategory, AnnouncementThread, PublicThread, PrivateThread
+    );
+    gen_getters!(
+        !double_option;
+        user_limit,
+        user_limit_mut;
+        NonZeroUsize;
+        GuildVoice, GuildStageVoice;
+        GuildText, GuildAnnouncement, GuildForum, GuildMedia, GuildLink, Dm, GroupDm, DmPersonalNotes, GuildCategory, AnnouncementThread, PublicThread, PrivateThread
+    );
+    gen_getters!(
+        !double_option;
+        voice_connection_limit,
+        voice_connection_limit_mut;
+        usize;
+        GuildVoice;
+        GuildStageVoice, GuildText, GuildAnnouncement, GuildForum, GuildMedia, GuildLink, Dm, GroupDm, DmPersonalNotes, GuildCategory, AnnouncementThread, PublicThread, PrivateThread
+    );
+    gen_getters!(
+        rtc_region,
+        rtc_region_mut;
+        VoiceRegion;
+        GuildVoice, GuildStageVoice;
+        GuildText, GuildAnnouncement, GuildForum, GuildMedia, GuildLink, Dm, GroupDm, DmPersonalNotes, GuildCategory, AnnouncementThread, PublicThread, PrivateThread
+    );
+    gen_getters!(
+        rtc_p2p,
+        rtc_p2p_mut;
+        bool;
+        GuildVoice;
+        GuildStageVoice, GuildText, GuildAnnouncement, GuildForum, GuildMedia, GuildLink, Dm, GroupDm, DmPersonalNotes, GuildCategory, AnnouncementThread, PublicThread, PrivateThread
+    );
+    gen_getters!(
+        moderators_see_anonymous_votes,
+        moderators_see_anonymous_votes_mut;
+        bool;
+        GuildText, GuildVoice, GuildAnnouncement, GuildForum, GuildMedia;
+        GuildStageVoice, GuildCategory, GuildLink, Dm, GroupDm, DmPersonalNotes, AnnouncementThread, PublicThread, PrivateThread
+    );
+    gen_getters!(
+        !double_option;
+        last_message_id,
+        last_message_id_mut;
+        Id<MessageMarker>;
+        GuildText, GuildVoice, GuildAnnouncement, GuildForum, GuildMedia, GuildStageVoice, Dm, GroupDm, DmPersonalNotes;
+        GuildLink, GuildCategory;
+        Self::AnnouncementThread { thread: ThreadChannelData { last_message_id: Some(last_message_id), .. }, .. }, Self::PublicThread { thread: ThreadChannelData { last_message_id: Some(last_message_id), .. }, .. }, Self::PrivateThread { thread: ThreadChannelData { last_message_id: Some(last_message_id), .. }, .. }
+        => Self::AnnouncementThread { thread: ThreadChannelData { last_message_id: None, .. }, .. }, Self::PublicThread { thread: ThreadChannelData { last_message_id: None, .. }, .. }, Self::PrivateThread { thread: ThreadChannelData { last_message_id: None, .. }, .. }
+    );
+    gen_getters!(
+        !double_option;
+        last_pin_timestamp,
+        last_pin_timestamp_mut;
+        jiff::Timestamp;
+        GuildText, GuildVoice, GuildAnnouncement, GuildForum, GuildMedia, GuildStageVoice, Dm, GroupDm, DmPersonalNotes;
+        GuildLink, GuildCategory;
+        Self::AnnouncementThread { thread: ThreadChannelData { last_pin_timestamp: Some(last_pin_timestamp), .. }, .. }, Self::PublicThread { thread: ThreadChannelData { last_pin_timestamp: Some(last_pin_timestamp), .. }, .. }, Self::PrivateThread { thread: ThreadChannelData { last_pin_timestamp: Some(last_pin_timestamp), .. }, .. }
+        => Self::AnnouncementThread { thread: ThreadChannelData { last_pin_timestamp: None, .. }, .. }, Self::PublicThread { thread: ThreadChannelData { last_pin_timestamp: None, .. }, .. }, Self::PrivateThread { thread: ThreadChannelData { last_pin_timestamp: None, .. }, .. }
+    );
+    gen_getters!(
+        permission_overwrites,
+        permission_overwrites_mut;
+        Vec<PermissionOverwrite>;
+        GuildText, GuildVoice, GuildAnnouncement, GuildForum, GuildMedia, GuildStageVoice, GuildLink, GuildCategory;
+        AnnouncementThread, PublicThread, PrivateThread, Dm, GroupDm, DmPersonalNotes
+    );
+    gen_getters!(
+        recipients,
+        recipients_mut;
+        Vec<PartialUser>;
+        Dm, GroupDm;
+        GuildText, GuildVoice, GuildAnnouncement, GuildForum, GuildMedia, GuildStageVoice, GuildLink, GuildCategory, AnnouncementThread, PublicThread, PrivateThread, DmPersonalNotes
+    );
+    gen_getters!(
+        nsfw,
+        nsfw_mut;
+        bool;
+        GuildText, GuildVoice, GuildAnnouncement, GuildForum, GuildMedia, GuildStageVoice, GuildLink, GuildCategory;
+        AnnouncementThread, PublicThread, PrivateThread, Dm, GroupDm, DmPersonalNotes
+    );
+    gen_getters!(
+        !double_option;
+        nsfw_override,
+        nsfw_override_mut;
+        bool;
+        GuildText, GuildVoice, GuildAnnouncement, GuildForum, GuildMedia, GuildStageVoice, GuildLink, GuildCategory;
+        AnnouncementThread, PublicThread, PrivateThread, Dm, GroupDm, DmPersonalNotes
+    );
+    gen_getters!(
+        content_warning_level,
+        content_warning_level_mut;
+        ContentWarningLevel;
+        GuildText, GuildVoice, GuildAnnouncement, GuildForum, GuildMedia, GuildStageVoice, GuildLink, GuildCategory;
+        AnnouncementThread, PublicThread, PrivateThread, Dm, GroupDm, DmPersonalNotes
+    );
+    gen_getters!(
+        rate_limit_per_user,
+        rate_limit_per_user_mut;
+        Option<Duration<Seconds>>;
+        GuildText, GuildVoice, GuildAnnouncement, GuildForum, GuildMedia, GuildStageVoice;
+        GuildLink, GuildCategory, Dm, GroupDm, DmPersonalNotes;
+        Self::AnnouncementThread { thread: ThreadChannelData { rate_limit_per_user, .. }, .. }, Self::PublicThread { thread: ThreadChannelData { rate_limit_per_user, .. }, .. }, Self::PrivateThread { thread: ThreadChannelData { rate_limit_per_user, .. }, .. }
+    );
+    gen_getters!(
+        nicks,
+        nicks_mut;
+        HashMap<Id<UserMarker>, String>;
+        GroupDm;
+        GuildText, GuildVoice, GuildAnnouncement, GuildForum, GuildMedia, GuildStageVoice, GuildLink, GuildCategory, AnnouncementThread, PublicThread, PrivateThread, Dm, DmPersonalNotes
+    );
+    // TODO: more https://docs.fluxer.com/http-api/channels/#channel-object-structure
 }
 
 /*
