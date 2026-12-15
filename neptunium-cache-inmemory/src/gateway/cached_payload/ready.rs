@@ -60,7 +60,7 @@ impl CachedPayload for CachedReady {
             if let Some(private_channels) = non_cached.private_channels {
                 let mut cached_private_channels = Vec::with_capacity(private_channels.len());
                 for channel in private_channels {
-                    cached_private_channels.push(CachedChannel::from_channel(channel, cache).insert_and_return(cache));
+                    cached_private_channels.push(CachedChannel::from((channel, cache)).insert_and_return(cache));
                 }
                 Some(cached_private_channels)
             } else { None };

@@ -28,6 +28,7 @@ pub use traits::*;
 
 #[cfg(feature = "statistics")]
 use crate::stats::CacheStats;
+use crate::structs::channel::CachedChannel;
 
 pub use arc_swap::Guard;
 

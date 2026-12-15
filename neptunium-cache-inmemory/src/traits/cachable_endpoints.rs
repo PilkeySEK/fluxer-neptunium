@@ -48,16 +48,12 @@ use neptunium_http::{
         users::{GetCurrentUserProfile, GetUserById, GetUserProfile},
     },
 };
-use neptunium_model::{
-    channel::{PermissionOverwrite, thread::ThreadChannel},
-    guild::{Guild, permissions::Permissions},
-    invites::InviteWithMetadata,
-};
+use neptunium_model::{channel::thread::ThreadChannel, guild::Guild, invites::InviteWithMetadata};
 
 use crate::{
     CachableEndpoint, Cache, Cached, CachedActiveGuildThreads, CachedArchivedThreads,
-    CachedChannel, CachedChannelData, CachedGuildBan, CachedGuildMember, CachedGuildRole,
-    CachedMessage, CachedSearchThreadsResponse, CachedUserProfileFullResponse,
+    CachedChannel, CachedGuildBan, CachedGuildMember, CachedGuildRole, CachedMessage,
+    CachedSearchThreadsResponse, CachedUserProfileFullResponse, channel::CachedChannelData,
     gateway::cached_payload::cache_vec, traits::CacheValue,
 };
 
@@ -361,32 +357,30 @@ impl CachableEndpoint for SetPermissionOverwrite {
     async fn execute_cached(
         self,
         client: &Arc<HttpClient>,
-        cache: &Arc<Cache>,
+        _cache: &Arc<Cache>,
     ) -> Result<<Self as CachableEndpoint>::Response, ExecuteEndpointRequestError> {
         client.execute(self).await?;
+        // TODO: (currently its wrong ???)
+        // Is it even needed if the gateway is going to tell us anyways?
+        /*
         if let Some(existing_channel) = cache.channels.get(&self.channel_id) {
             existing_channel.modify(|channel| {
-                if let Some(existing_overwrites) = &mut channel.permission_overwrites {
+                if let Some(existing_overwrites) = channel.permission_overwrites_mut() {
                     for existing_overwrite in existing_overwrites {
-                        if existing_overwrite.id == self.overwrite.id {
+                        if existing_overwrite.entity == self.overwrite.entity {
                             // https://github.com/fluxerapp/fluxer/blob/5da26d4ed5ef9f3fe8bef993c0f10ea4f4ee9c1d/packages/api/src/channel/controllers/ChannelController.tsx#L272
                             // Permission overwrites are set to 0 (empty) if they were not provided in the request.
+                            // Docs source: https://docs.fluxer.com/http-api/channels/#set-channel-permission-overwrite
                             existing_overwrite.allow =
                                 self.overwrite.allow.unwrap_or(Permissions::empty());
                             existing_overwrite.deny =
                                 self.overwrite.deny.unwrap_or(Permissions::empty());
                         }
                     }
-                } else {
-                    channel.permission_overwrites = Some(vec![PermissionOverwrite {
-                        allow: self.overwrite.allow.unwrap_or(Permissions::empty()),
-                        deny: self.overwrite.deny.unwrap_or(Permissions::empty()),
-                        id: self.overwrite.id,
-                        r#type: self.overwrite.r#type,
-                    }]);
                 }
             });
         }
+        */
         Ok(())
     }
 }
@@ -402,8 +396,9 @@ impl CachableEndpoint for DeletePermissionOverwrite {
         client.execute(self).await?;
         if let Some(existing_channel) = cache.channels.get(&self.channel_id) {
             existing_channel.modify(|channel| {
-                if let Some(existing_overwrites) = &mut channel.permission_overwrites {
-                    existing_overwrites.retain(|overwrite| overwrite.id != self.overwrite_id);
+                if let Some(existing_overwrites) = channel.permission_overwrites_mut() {
+                    existing_overwrites
+                        .retain(|overwrite| overwrite.entity.id() != self.overwrite_id);
                 }
             });
         }
@@ -426,7 +421,7 @@ impl CachableEndpoint for AddUserToGroupDm {
         };
         if let Some(existing_channel) = cache.channels.get(&self.channel_id) {
             existing_channel.modify(|channel| {
-                let Some(recipients) = &mut channel.recipients else {
+                let Some(recipients) = channel.recipients_mut() else {
                     tracing::warn!(%self.channel_id, "Cached group DM channel does not have recipients.");
                     return;
                 };
@@ -448,7 +443,7 @@ impl CachableEndpoint for RemoveUserFromGroupDm {
         client.execute(self).await?;
         if let Some(existing_channel) = cache.channels.get(&self.channel_id) {
             let _ = existing_channel.try_modify(|channel| {
-                let Some(recipients) = &mut channel.recipients else {
+                let Some(recipients) = channel.recipients_mut() else {
                     tracing::warn!(%self.channel_id, "Cached group DM channel does not have recipients.");
                     return Err(());
                 };
@@ -579,8 +574,7 @@ impl CachableEndpoint for ListGuildChannels {
         let channels = client.execute(self).await?;
         let mut cached_channels = Vec::with_capacity(channels.len());
         for channel in channels {
-            cached_channels
-                .push(CachedChannel::from_channel(channel, cache).insert_and_return(cache));
+            cached_channels.push(CachedChannel::from((channel, cache)).insert_and_return(cache));
         }
         Ok(cached_channels)
     }
@@ -595,7 +589,7 @@ impl CachableEndpoint for CreateGuildChannel {
         cache: &Arc<Cache>,
     ) -> Result<<Self as CachableEndpoint>::Response, ExecuteEndpointRequestError> {
         let res = client.execute(self).await?;
-        Ok(CachedChannel::from_channel(res, cache).insert_and_return(cache))
+        Ok(CachedChannel::from((res, cache)).insert_and_return(cache))
     }
 }
 

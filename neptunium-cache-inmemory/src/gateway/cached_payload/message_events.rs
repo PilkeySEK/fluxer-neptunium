@@ -36,14 +36,15 @@ pub struct CachedMessageCreate {
 impl CachedPayload for CachedMessageCreate {
     type NonCached = MessageCreate;
     fn cache_payload(non_cached: Self::NonCached, cache: &std::sync::Arc<crate::Cache>) -> Self {
-        if let Some(channel) = cache.channels.get(&non_cached.channel_id) {
+        // TODO: Is this necessary??
+        /*if let Some(channel) = cache.channels.get(&non_cached.channel_id) {
             let channel = channel.load();
-            if let Some(last_message_id) = channel.last_message_id.get() {
+            if let Some(last_message_id) = channel.last_message_id_mut() {
                 last_message_id.store(non_cached.id);
             } else {
                 let _ = channel.last_message_id.set(non_cached.id.into());
             }
-        }
+        }*/
         Self {
             channel_type: non_cached.channel_type,
             nicks: non_cached.nicks,

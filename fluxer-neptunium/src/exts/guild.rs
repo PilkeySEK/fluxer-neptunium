@@ -1,6 +1,7 @@
 use async_trait::async_trait;
 use neptunium_cache_inmemory::{
-    CachableEndpoint, Cached, CachedChannel, CachedGuildBan, CachedGuildMember, CachedGuildRole,
+    CachableEndpoint, Cached, CachedGuildBan, CachedGuildMember, CachedGuildRole,
+    channel::CachedChannel,
 };
 #[cfg(feature = "user_api")]
 use neptunium_http::endpoints::users::{UpdateUserGuildSettings, UpdateUserGuildSettingsBody};

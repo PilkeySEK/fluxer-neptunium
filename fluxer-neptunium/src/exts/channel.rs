@@ -1,6 +1,6 @@
 use async_trait::async_trait;
 use neptunium_cache_inmemory::{
-    CachableEndpoint, CacheValue, Cached, CachedChannel, CachedMessage,
+    CachableEndpoint, CacheValue, Cached, CachedMessage, channel::CachedChannel,
 };
 use neptunium_http::endpoints::{
     channel::{
@@ -168,9 +168,9 @@ pub trait ChannelDataExt {
 
 impl ChannelDataExt for Channel {
     fn channel_name(&self) -> String {
-        if let Some(name) = &self.name {
+        if let Some(name) = self.name() {
             name.clone()
-        } else if let Some(recipients) = &self.recipients {
+        } else if let Some(recipients) = self.recipients() {
             recipients
                 .iter()
                 .map(PartialUserExt::display_name)
@@ -184,9 +184,9 @@ impl ChannelDataExt for Channel {
 
 impl ChannelDataExt for CachedChannel {
     fn channel_name(&self) -> String {
-        if let Some(name) = &self.name {
+        if let Some(name) = self.name() {
             name.clone()
-        } else if let Some(recipients) = &self.recipients {
+        } else if let Some(recipients) = self.recipients() {
             recipients
                 .iter()
                 .map(|recipient| recipient.load().display_name())
@@ -551,7 +551,7 @@ impl IntoCachedChannel for Channel {
         self,
         ctx: &Context,
     ) -> Result<Cached<CachedChannel>, ClientError> {
-        let cached_channel = CachedChannel::from_channel(self, &ctx.cache);
+        let cached_channel = CachedChannel::from((self, &ctx.cache));
         Ok(cached_channel.insert_and_return(&ctx.cache))
     }
 }

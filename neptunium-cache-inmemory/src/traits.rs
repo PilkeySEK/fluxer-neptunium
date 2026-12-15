@@ -1,6 +1,8 @@
 use std::sync::Arc;
 
-use crate::{Cache, Cached, CachedChannel, CachedGuildMember, CachedGuildRole, CachedMessage};
+use crate::{
+    Cache, Cached, CachedGuildMember, CachedGuildRole, CachedMessage, channel::CachedChannel,
+};
 use async_trait::async_trait;
 use neptunium_http::{
     client::HttpClient,

@@ -2,13 +2,9 @@ use bon::Builder;
 use neptunium_model::{
     channel::PermissionOverwriteEntity,
     guild::permissions::Permissions,
-    id::{
-        Id,
-        marker::{ChannelMarker, GenericMarker},
-    },
+    id::{Id, marker::ChannelMarker},
 };
 use reqwest::Method;
-use serde_json::json;
 
 use crate::{endpoints::Endpoint, request::Request};
 
@@ -18,10 +14,7 @@ pub struct PermissionOverwriteUpdate {
     pub allow: Option<Permissions>,
     /// Set to `None` to reset.
     pub deny: Option<Permissions>,
-    /// Can be either a role ID or a user ID.
-    pub id: Id<GenericMarker>,
-    /// The type of entity this overwrite applies to.
-    pub r#type: PermissionOverwriteEntity,
+    pub entity: PermissionOverwriteEntity,
 }
 
 #[derive(Builder, Copy, Clone, Debug)]
@@ -34,23 +27,29 @@ impl Endpoint for SetPermissionOverwrite {
     type Response = ();
 
     fn into_request(self) -> crate::request::Request {
-        let mut body = json!({
-            "type": self.overwrite.r#type,
-        });
+        #[derive(serde::Serialize)]
+        struct Body {
+            #[serde(rename = "type")]
+            r#type: u8,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            allow: Option<Permissions>,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            deny: Option<Permissions>,
+        }
 
-        if let Some(allow) = self.overwrite.allow {
-            body["allow"] = serde_json::to_value(allow).unwrap();
-        }
-        if let Some(deny) = self.overwrite.deny {
-            body["deny"] = serde_json::to_value(deny).unwrap();
-        }
+        let body = Body {
+            r#type: self.overwrite.entity.type_as_u8(),
+            allow: self.overwrite.allow,
+            deny: self.overwrite.deny,
+        };
 
         Request::builder()
             .method(Method::PUT)
-            .body(body.to_string())
+            .body(serde_json::to_string(&body).unwrap())
             .path(format!(
                 "/channels/{}/permissions/{}",
-                self.channel_id, self.overwrite.id
+                self.channel_id,
+                self.overwrite.entity.id()
             ))
             .build()
     }

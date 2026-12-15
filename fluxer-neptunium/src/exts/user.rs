@@ -315,16 +315,12 @@ impl GuildMemberExt for CachedGuildMember {
         let mut calculated_permissions = self.get_permissions(ctx).await?;
         let channel_permission_overwrites = {
             let channel = channel.into_cached_channel(ctx).await?;
-            channel
-                .load()
-                .permission_overwrites
-                .as_deref()
-                .map(|overwrites| {
-                    overwrites
-                        .iter()
-                        .map(|overwrite| (overwrite.id, *overwrite))
-                        .collect::<HashMap<Id<GenericMarker>, PermissionOverwrite>>()
-                })
+            channel.load().permission_overwrites().map(|overwrites| {
+                overwrites
+                    .iter()
+                    .map(|overwrite| (overwrite.entity.id(), *overwrite))
+                    .collect::<HashMap<Id<GenericMarker>, PermissionOverwrite>>()
+            })
         };
         let Some(mut channel_permission_overwrites) = channel_permission_overwrites else {
             return Ok(Permissions::empty());
@@ -341,7 +337,7 @@ impl GuildMemberExt for CachedGuildMember {
 
         let (role_overwrites, member_overwrites): (Vec<_>, Vec<_>) = channel_permission_overwrites
             .into_values()
-            .partition(|overwrite| overwrite.r#type == PermissionOverwriteEntity::Role);
+            .partition(|overwrite| matches!(overwrite.entity, PermissionOverwriteEntity::Role(_)));
 
         calculated_permissions = role_overwrites
             .into_iter()
@@ -351,7 +347,7 @@ impl GuildMemberExt for CachedGuildMember {
 
         if let Some(own_overwrite) = member_overwrites
             .into_iter()
-            .find(|overwrite| overwrite.id == self.id.cast())
+            .find(|overwrite| overwrite.entity.id() == self.id.cast())
         {
             calculated_permissions = calculated_permissions
                 .difference(own_overwrite.deny)

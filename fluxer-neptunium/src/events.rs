@@ -3,9 +3,10 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use bon::Builder;
 use neptunium_cache_inmemory::{
-    Cached, CachedChannel, CachedGuildMember, CachedGuildRole, CachedMessage, CachedThreadCreate,
+    Cached, CachedGuildMember, CachedGuildRole, CachedMessage, CachedThreadCreate,
     CachedThreadListSync, CachedThreadMemberListUpdate, CachedThreadMemberUpdate,
     CachedThreadMembersUpdate,
+    channel::CachedChannel,
     gateway::cached_payload::{
         CachedGuildCreate, CachedGuildMemberListUpdate, CachedGuildMembersChunk,
         CachedGuildRoleUpdateBulk, CachedMessageCreate, CachedMessageReactionAdd,

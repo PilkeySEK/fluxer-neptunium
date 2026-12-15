@@ -30,9 +30,10 @@ use neptunium_model::{
 };
 
 use crate::{
-    Cache, CacheValue, Cached, CachedChannel, CachedGuildMember, CachedGuildRole, CachedMessage,
+    Cache, CacheValue, Cached, CachedGuildMember, CachedGuildRole, CachedMessage,
     CachedThreadCreate, CachedThreadListSync, CachedThreadMemberListUpdate,
     CachedThreadMemberUpdate, CachedThreadMembersUpdate,
+    channel::CachedChannel,
     gateway::cached_payload::{
         CachedGuildCreate, CachedGuildMemberListUpdate, CachedGuildMembersChunk,
         CachedGuildRoleUpdateBulk, CachedMessageCreate, CachedMessageReactionAdd,

@@ -1,4 +1,4 @@
-use neptunium_cache_inmemory::CachedChannel;
+use neptunium_cache_inmemory::channel::CachedChannel;
 use neptunium_model::{
     channel::{Channel, ChannelPartial},
     id::{Id, marker::ChannelMarker},

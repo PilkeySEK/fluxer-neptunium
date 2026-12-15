@@ -6,7 +6,9 @@ use bon::Builder;
 use neptunium_cache_inmemory::CachedMessage;
 #[cfg(feature = "cache-statistics")]
 use neptunium_cache_inmemory::stats::CacheStats;
-use neptunium_cache_inmemory::{CachableEndpoint, Cached, CachedChannel, CachedGuildMember};
+use neptunium_cache_inmemory::{
+    CachableEndpoint, Cached, CachedGuildMember, channel::CachedChannel,
+};
 #[cfg(feature = "user_api")]
 use neptunium_http::endpoints::users::{
     AddPhoneNumberToAccount, CompletePasswordChange, DeleteWebauthnCredential, DisableTotpMfa,

@@ -38,7 +38,7 @@ impl CachedPayload for CachedGuildCreate {
             channels: non_cached
                 .channels
                 .into_iter()
-                .map(|channel| CachedChannel::from_channel(channel, cache).insert_and_return(cache))
+                .map(|channel| CachedChannel::from((channel, cache)).insert_and_return(cache))
                 .collect(),
             id: non_cached.id,
             member_count: non_cached.member_count,
