@@ -191,9 +191,12 @@ impl<T> Deref for Cached<T> {
     }
 }
 
-impl<T> Debug for Cached<T> {
+impl<T: Debug> Debug for Cached<T> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("Cached { ... }")
+        let inner: &T = &**self;
+        f.write_str("Cached(")?;
+        inner.fmt(f)?;
+        f.write_str(")")
     }
 }
 
