@@ -65,7 +65,7 @@ mod tests {
                         id: Id::new(123),
                         system: false,
                         username: "user".to_owned(),
-                        mention_flags: None,
+                        mention_reply_flags: None,
                     }
                 }
             );

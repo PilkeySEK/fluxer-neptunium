@@ -37,8 +37,12 @@ pub struct PartialUser {
     pub system: bool,
     /// Note that this is not unique (because Fluxer has discriminators).
     pub username: String,
+    // /// Masked to `& 3`. Deprecated in favor of `mention_reply_flags`.
+    // #[deprecated = "Use `mention_reply_flags` instead."]
+    // #[serde(skip_serializing_if = "Option::is_none")]
+    // pub mention_flags: Option<ReplyMentionPreference>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub mention_flags: Option<MentionReplyPreference>,
+    pub mention_reply_flags: Option<ReplyMentionPreference>,
 }
 
 impl PartialUser {
@@ -107,8 +111,10 @@ pub struct UserConnection {
 
 #[derive(Deserialize_repr, Serialize_repr, Copy, Clone, Debug, PartialEq, Eq)]
 #[repr(u8)]
-pub enum MentionReplyPreference {
+pub enum ReplyMentionPreference {
     NoPreference = 0,
-    PreferMention = 1,
-    PreferNoMention = 2,
+    PreferMentionWithWarning = 1,
+    PreferNoMentionWithWarning = 2,
+    PreferMention = 5,
+    PreferNoMention = 6,
 }

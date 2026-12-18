@@ -12,7 +12,7 @@ use crate::{
         marker::{ChannelMarker, GuildMarker, RelationshipMarker, UserMarker},
     },
     user::{
-        MentionReplyPreference, PartialUser,
+        PartialUser, ReplyMentionPreference,
         flags::PublicUserFlags,
         read_state::ReadState,
         relationship::RelationshipType,
@@ -118,8 +118,12 @@ pub struct UserPrivateResponse {
     // ISO8601
     #[cfg(feature = "user_api")]
     pub terms_agreed_at: Option<jiff::Timestamp>,
+    // /// Masked to `& 3`. Deprecated in favor of `mention_reply_flags`.
+    // #[deprecated = "Use `mention_reply_flags` instead."]
+    // #[serde(skip_serializing_if = "Option::is_none")]
+    // pub mention_flags: Option<ReplyMentionPreference>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub mention_flags: Option<MentionReplyPreference>,
+    pub mention_reply_flags: Option<ReplyMentionPreference>,
 }
 
 #[derive(Debug, Copy, Clone, Serialize_repr, Deserialize_repr)]
