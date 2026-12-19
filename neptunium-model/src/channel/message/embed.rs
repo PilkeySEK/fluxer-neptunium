@@ -64,7 +64,7 @@ pub struct Embed {
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Copy, Clone, Debug, PartialEq, Eq)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "snake_case")]
 pub enum EmbedType {
     /// An embed the unfurler built itself, and the type of every accepted rich embed input.
     Rich,
@@ -82,6 +82,12 @@ pub enum EmbedType {
     Article,
     /// A Bluesky post preview.
     Bluesky,
+    /// For a [`PollResult`] message.
+    /// See [the fluxer docs on poll result messages] for the fields in the embed.
+    ///
+    /// [`PollResult`]: super::MessageType::PollResult
+    /// [the fluxer docs on poll result messages]: https://docs.fluxer.com/http-api/polls/#poll-result-messages
+    PollResult,
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]

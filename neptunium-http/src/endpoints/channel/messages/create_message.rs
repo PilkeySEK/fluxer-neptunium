@@ -3,11 +3,15 @@ use reqwest::Method;
 use serde::Serialize;
 
 use neptunium_model::{
-    channel::message::{Message, MessageFlags, MessageReference, embed::RichEmbed, nonce::Nonce},
+    channel::message::{
+        Message, MessageFlags, MessageReference, PollMedia, PollQuestion, embed::RichEmbed,
+        nonce::Nonce,
+    },
     id::{
         Id,
         marker::{ChannelMarker, StickerMarker},
     },
+    time::duration::{Duration, Hours},
 };
 
 use crate::{
@@ -48,6 +52,8 @@ pub struct CreateMessageBody {
     #[builder(default = false)]
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub tts: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub poll: Option<PollCreate>,
 }
 
 impl From<String> for CreateMessageBody {
@@ -63,6 +69,7 @@ impl From<String> for CreateMessageBody {
             saved_media_id: None,
             sticker_ids: None,
             tts: false,
+            poll: None,
         }
     }
 }
@@ -92,6 +99,7 @@ impl From<Vec<RichEmbed>> for CreateMessageBody {
             saved_media_id: None,
             sticker_ids: None,
             tts: false,
+            poll: None,
         }
     }
 }
@@ -127,6 +135,20 @@ impl From<EditMessageBody> for CreateMessageBody {
             saved_media_id: None,
             sticker_ids: None,
             tts: false,
+            poll: None,
         }
     }
+}
+
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq, bon::Builder)]
+pub struct PollCreate {
+    pub question: PollQuestion,
+    /// `1`-`10` answers.
+    pub answers: Vec<PollAnswerCreate>,
+    pub duration: Option<Duration<Hours>>,
+}
+
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq, bon::Builder)]
+pub struct PollAnswerCreate {
+    pub poll_media: PollMedia,
 }

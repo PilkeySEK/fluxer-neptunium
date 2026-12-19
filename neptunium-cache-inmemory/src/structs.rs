@@ -8,8 +8,8 @@ use neptunium_model::{
     channel::{
         message::{
             ChannelMention, Message, MessageCall, MessageFlags, MessageReaction, MessageReference,
-            MessageSnapshot, MessageType, StickerItem, attachment::MessageAttachment, embed::Embed,
-            nonce::Nonce,
+            MessageSnapshot, MessageType, Poll, StickerItem, attachment::MessageAttachment,
+            embed::Embed, nonce::Nonce,
         },
         thread::{
             ThreadChannel, ThreadChannelData, ThreadFlags, ThreadMember, ThreadMemberFlags,
@@ -178,6 +178,8 @@ pub struct CachedMessage {
     pub call: Option<MessageCall>,
     pub referenced_message: Option<Cached<CachedMessage>>,
     pub thread: Option<ThreadChannel>,
+    pub poll: Option<Poll>,
+    pub saved: Option<bool>,
 }
 
 impl CachedMessage {
@@ -211,6 +213,8 @@ impl CachedMessage {
             mention_channels,
             users,
             thread,
+            poll,
+            saved,
         } = value;
         Self {
             attachments,
@@ -241,6 +245,8 @@ impl CachedMessage {
             mention_channels,
             users: cache_option_vec!(users, cache),
             thread,
+            poll,
+            saved,
         }
     }
 }
@@ -283,6 +289,8 @@ impl From<CachedMessage> for Message {
                 .users
                 .map(|users| users.into_iter().map(|user| user.clone_inner()).collect()),
             thread: value.thread,
+            poll: value.poll,
+            saved: value.saved,
         }
     }
 }

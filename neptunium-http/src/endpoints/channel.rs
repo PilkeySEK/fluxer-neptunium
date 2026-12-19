@@ -18,6 +18,7 @@ mod list_private_channels;
 mod list_rtc_regions;
 mod messages;
 mod pin_dm_channel;
+mod polls;
 #[cfg(feature = "user_api")]
 mod preload_messages_for_channels;
 #[cfg(feature = "user_api")]
@@ -55,6 +56,7 @@ pub use list_private_channels::*;
 pub use list_rtc_regions::*;
 pub use messages::*;
 pub use pin_dm_channel::*;
+pub use polls::*;
 #[cfg(feature = "user_api")]
 pub use preload_messages_for_channels::*;
 #[cfg(feature = "user_api")]

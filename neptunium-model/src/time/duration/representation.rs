@@ -33,6 +33,11 @@ pub struct MillisF64 {
     inner: std::time::Duration,
 }
 
+#[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Hours {
+    inner: std::time::Duration,
+}
+
 impl Seconds {
     /// Create a new `Seconds` duration with the specified number of seconds.
     #[must_use]
@@ -186,5 +191,56 @@ impl From<u64> for MillisF64 {
 impl From<MillisF64> for std::time::Duration {
     fn from(value: MillisF64) -> Self {
         value.inner
+    }
+}
+
+impl Hours {
+    /// Create a new `Hours` duration with the specified number of hours.
+    #[must_use]
+    pub fn new(hours: u64) -> Self {
+        hours.into()
+    }
+}
+
+impl DurationRepr for Hours {}
+
+impl<'de> Deserialize<'de> for Hours {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        Ok(Self {
+            inner: std::time::Duration::from_hours(u64::deserialize(deserializer)?),
+        })
+    }
+}
+
+impl Serialize for Hours {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        #[expect(clippy::cast_possible_truncation)]
+        serializer.serialize_u64(self.inner.as_secs() / (60 * 60))
+    }
+}
+
+impl From<Hours> for std::time::Duration {
+    fn from(value: Hours) -> Self {
+        value.inner
+    }
+}
+
+impl From<std::time::Duration> for Hours {
+    fn from(value: std::time::Duration) -> Self {
+        Self { inner: value }
+    }
+}
+
+impl From<u64> for Hours {
+    fn from(value: u64) -> Self {
+        Self {
+            inner: std::time::Duration::from_hours(value),
+        }
     }
 }

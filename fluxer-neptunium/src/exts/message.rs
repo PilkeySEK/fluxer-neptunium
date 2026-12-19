@@ -11,6 +11,7 @@ use neptunium_model::{
         Id,
         marker::{AttachmentMarker, ChannelMarker, MessageMarker, UserMarker},
     },
+    user::PartialUser,
 };
 
 use crate::{
@@ -21,9 +22,10 @@ use crate::{
 use neptunium_http::endpoints::channel::{
     AddReaction, CreateMessage, CreateMessageBody, CrosspostMessage, CrosspostSource,
     DeleteAllReactions, DeleteAllReactionsOfEmoji, DeleteMessage, DeleteMessageAttachment,
-    DeleteOwnReaction, DeleteReaction, EditMessage, EditMessageBody, FetchMessage,
-    GetMessageCrosspostSource, PinMessage, Reaction, StartThreadFromMessage,
-    StartThreadFromMessageData, UnpinMessage,
+    DeleteOwnReaction, DeleteReaction, EditMessage, EditMessageBody, EndPoll, FetchMessage,
+    GetMessageCrosspostSource, GetPollAnswerVoters, GetPollAnswerVotersParams, PinMessage,
+    Reaction, StartThreadFromMessage, StartThreadFromMessageData, UnpinMessage, VoteOnPoll,
+    VoteOnPollBody,
 };
 
 // TODO: Many methods in MessageExt could be implemented for Id<MessageMarker> too:
@@ -125,6 +127,13 @@ pub trait MessageExt {
         ctx: &Context,
         data: StartThreadFromMessageData,
     ) -> Result<Cached<ThreadChannel>, ClientError>;
+    async fn vote_on_poll(&self, ctx: &Context, body: VoteOnPollBody) -> Result<(), ClientError>;
+    async fn get_poll_answer_voters(
+        &self,
+        ctx: &Context,
+        answer_id: u64,
+    ) -> Result<Vec<Cached<PartialUser>>, ClientError>;
+    async fn end_poll(&self, ctx: &Context) -> Result<Cached<CachedMessage>, ClientError>;
 }
 
 #[async_trait]
@@ -400,6 +409,45 @@ impl MessageExt for Message {
         .execute_cached(ctx.get_http_client(), &ctx.cache)
         .await?)
     }
+
+    async fn vote_on_poll(&self, ctx: &Context, body: VoteOnPollBody) -> Result<(), ClientError> {
+        Ok(ctx
+            .get_http_client()
+            .execute(VoteOnPoll {
+                channel_id: self.channel_id,
+                message_id: self.id,
+                body,
+                params: None,
+            })
+            .await?)
+    }
+
+    async fn get_poll_answer_voters(
+        &self,
+        ctx: &Context,
+        answer_id: u64,
+    ) -> Result<Vec<Cached<PartialUser>>, ClientError> {
+        Ok(GetPollAnswerVoters {
+            channel_id: self.channel_id,
+            message_id: self.id,
+            answer_id,
+            params: Some(GetPollAnswerVotersParams {
+                limit: Some(100),
+                after: None,
+            }),
+        }
+        .execute_cached(ctx.get_http_client(), &ctx.cache)
+        .await?)
+    }
+
+    async fn end_poll(&self, ctx: &Context) -> Result<Cached<CachedMessage>, ClientError> {
+        Ok(EndPoll {
+            channel_id: self.channel_id,
+            message_id: self.id,
+        }
+        .execute_cached(ctx.get_http_client(), &ctx.cache)
+        .await?)
+    }
 }
 
 #[async_trait]
@@ -671,6 +719,45 @@ impl MessageExt for CachedMessage {
             channel_id: self.channel_id,
             message_id: self.id,
             data,
+        }
+        .execute_cached(ctx.get_http_client(), &ctx.cache)
+        .await?)
+    }
+
+    async fn vote_on_poll(&self, ctx: &Context, body: VoteOnPollBody) -> Result<(), ClientError> {
+        Ok(ctx
+            .get_http_client()
+            .execute(VoteOnPoll {
+                channel_id: self.channel_id,
+                message_id: self.id,
+                body,
+                params: None,
+            })
+            .await?)
+    }
+
+    async fn get_poll_answer_voters(
+        &self,
+        ctx: &Context,
+        answer_id: u64,
+    ) -> Result<Vec<Cached<PartialUser>>, ClientError> {
+        Ok(GetPollAnswerVoters {
+            channel_id: self.channel_id,
+            message_id: self.id,
+            answer_id,
+            params: Some(GetPollAnswerVotersParams {
+                limit: Some(100),
+                after: None,
+            }),
+        }
+        .execute_cached(ctx.get_http_client(), &ctx.cache)
+        .await?)
+    }
+
+    async fn end_poll(&self, ctx: &Context) -> Result<Cached<CachedMessage>, ClientError> {
+        Ok(EndPoll {
+            channel_id: self.channel_id,
+            message_id: self.id,
         }
         .execute_cached(ctx.get_http_client(), &ctx.cache)
         .await?)

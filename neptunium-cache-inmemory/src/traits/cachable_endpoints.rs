@@ -28,11 +28,11 @@ use neptunium_http::{
         channel::{
             AddUserToGroupDm, BulkDeleteMessages, CreateMessage, CreatePrivateChannel,
             CrosspostMessage, DeleteMessage, DeleteMessageAttachment, DeleteOrLeaveChannel,
-            DeletePermissionOverwrite, EditMessage, FetchMessage, GetChannel,
-            ListActiveGuildThreads, ListArchivedThreads, ListChannelMessages,
-            ListJoinedPrivateArchivedThreads, ListPrivateChannels, RemoveUserFromGroupDm,
-            SearchThreads, SetPermissionOverwrite, StartThreadFromMessage, ThreadVisibilityMarker,
-            UpdateCallRegion, UpdateChannelSettings,
+            DeletePermissionOverwrite, EditMessage, EndPoll, FetchMessage, GetChannel,
+            GetPollAnswerVoters, ListActiveGuildThreads, ListArchivedThreads, ListChannelMessages,
+            ListJoinedPrivateArchivedThreads, ListPrivateChannels, PollAnswerVotersResponse,
+            RemoveUserFromGroupDm, SearchThreads, SetPermissionOverwrite, StartThreadFromMessage,
+            ThreadVisibilityMarker, UpdateCallRegion, UpdateChannelSettings,
         },
         guild::{
             CreateGuildChannel, CreateGuildRole, DeleteGuildRole, GetCurrentUserGuildMember,
@@ -48,7 +48,9 @@ use neptunium_http::{
         users::{GetCurrentUserProfile, GetUserById, GetUserProfile},
     },
 };
-use neptunium_model::{channel::thread::ThreadChannel, guild::Guild, invites::InviteWithMetadata};
+use neptunium_model::{
+    channel::thread::ThreadChannel, guild::Guild, invites::InviteWithMetadata, user::PartialUser,
+};
 
 use crate::{
     CachableEndpoint, Cache, Cached, CachedActiveGuildThreads, CachedArchivedThreads,
@@ -1120,5 +1122,34 @@ impl CachableEndpoint for GetGuildBan {
     ) -> Result<<Self as CachableEndpoint>::Response, ExecuteEndpointRequestError> {
         let res = client.execute(self).await?;
         Ok((res, cache).into())
+    }
+}
+
+#[async_trait]
+impl CachableEndpoint for GetPollAnswerVoters {
+    type Response = Vec<Cached<PartialUser>>;
+    async fn execute_cached(
+        self,
+        client: &Arc<HttpClient>,
+        cache: &Arc<Cache>,
+    ) -> Result<<Self as CachableEndpoint>::Response, ExecuteEndpointRequestError> {
+        let PollAnswerVotersResponse { users } = client.execute(self).await?;
+        Ok(users
+            .into_iter()
+            .map(|user| user.insert_and_return(cache))
+            .collect())
+    }
+}
+
+#[async_trait]
+impl CachableEndpoint for EndPoll {
+    type Response = Cached<CachedMessage>;
+    async fn execute_cached(
+        self,
+        client: &Arc<HttpClient>,
+        cache: &Arc<Cache>,
+    ) -> Result<<Self as CachableEndpoint>::Response, ExecuteEndpointRequestError> {
+        let res = client.execute(self).await?;
+        Ok(CachedMessage::from_message(res, cache).insert_and_return(cache))
     }
 }

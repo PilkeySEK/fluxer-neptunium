@@ -27,6 +27,8 @@ mod snapshot;
 pub use call::*;
 pub use reference::*;
 pub use snapshot::*;
+mod poll;
+pub use poll::*;
 
 #[derive(Serialize_repr, Deserialize_repr, Copy, Clone, Debug, PartialEq, Eq)]
 #[repr(u8)]
@@ -44,6 +46,12 @@ pub enum MessageType {
     ThreadCreated = 18,
     Reply = 19,
     ThreadStarterMessage = 21,
+    StageStart = 27,
+    StageEnd = 28,
+    StageSpeaker = 29,
+    StageRaiseHand = 30,
+    StageTopic = 31,
+    PollResult = 46,
 }
 
 impl MessageType {
@@ -129,9 +137,9 @@ pub struct Message {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub users: Option<Vec<PartialUser>>,
     pub embeds: Vec<Embed>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub poll: Option<Poll>,
     pub attachments: Vec<MessageAttachment>,
-    // The serde docs say that this is not optional but it seems like it is not sent sometimes?
-    // https://web.fluxer.app/channels/1484905952721252427/1484905952721252430/1561760563929808896
     #[serde(default = "Vec::new")]
     pub stickers: Vec<StickerItem>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -151,6 +159,10 @@ pub struct Message {
     /// The thread started from this message.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub thread: Option<ThreadChannel>,
+    // TODO: Add this query parameter to the requests
+    /// Only `Some(...)` when the request has a `with_saved=true` query parameter.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub saved: Option<bool>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
