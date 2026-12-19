@@ -340,6 +340,18 @@ impl super::Client {
             CachedDispatchEvent::ChannelMemberCountsUpdate(data) => {
                 call_event_handlers!(self.event_handlers, self.context, data => on_channel_member_counts_update);
             }
+            CachedDispatchEvent::MessagePollVoteAdd(data) => {
+                call_event_handlers!(self.event_handlers, self.context, data => on_message_poll_vote_add);
+            }
+            CachedDispatchEvent::MessagePollVoteAddMany(data) => {
+                call_event_handlers!(self.event_handlers, self.context, data => on_message_poll_vote_add_many);
+            }
+            CachedDispatchEvent::MessagePollVoteRemove(data) => {
+                call_event_handlers!(self.event_handlers, self.context, data => on_message_poll_vote_remove);
+            }
+            CachedDispatchEvent::MessagePollVoteRemoveMany(data) => {
+                call_event_handlers!(self.event_handlers, self.context, data => on_message_poll_vote_remove_many);
+            }
         }
     }
 }

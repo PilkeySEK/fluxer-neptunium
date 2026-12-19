@@ -13,6 +13,7 @@ mod message_reactions_events;
 mod saved_media_events;
 // #[cfg(feature = "user_api")]
 mod passive_updates;
+mod poll;
 mod presence_events;
 mod read_state_events;
 mod relationship_events;
@@ -40,6 +41,7 @@ pub use message_reactions_events::*;
 pub use saved_media_events::*;
 // #[cfg(feature = "user_api")]
 pub use passive_updates::*;
+pub use poll::*;
 pub use presence_events::*;
 pub use read_state_events::*;
 pub use relationship_events::*;

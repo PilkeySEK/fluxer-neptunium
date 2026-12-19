@@ -23,7 +23,8 @@ use neptunium_model::{
         ChannelUpdateBulk, EntranceSoundPlay, ForumUnreads, GuildAuditLogEntryCreate, GuildBanAdd,
         GuildBanRemove, GuildCountsUpdate, GuildDelete, GuildEmojisUpdate, GuildMemberRemove,
         GuildRoleDelete, GuildStickersUpdate, InviteDelete, MessageAck, MessageDelete,
-        MessageDeleteBulk, MessageReactionRemoveAll, MessageReactionRemoveEmoji,
+        MessageDeleteBulk, MessagePollVoteAdd, MessagePollVoteAddMany, MessagePollVoteRemove,
+        MessagePollVoteRemoveMany, MessageReactionRemoveAll, MessageReactionRemoveEmoji,
         PresenceUpdateBulk, PresenceUpdateIncoming, RateLimited, RecentMentionDelete,
         RelationshipRemove, Resumed, SavedMediaDelete, SavedMessageDelete, SessionPresence,
         ThreadDelete, UserConnectionsUpdate, UserNoteUpdate, UserPrivateResponse,
@@ -583,6 +584,34 @@ pub trait EventHandler: Send {
         &self,
         ctx: Context,
         data: Arc<ChannelMemberCountsUpdate>,
+    ) -> Result<(), EventError> {
+        Ok(())
+    }
+    async fn on_message_poll_vote_add(
+        &self,
+        ctx: Context,
+        data: Arc<MessagePollVoteAdd>,
+    ) -> Result<(), EventError> {
+        Ok(())
+    }
+    async fn on_message_poll_vote_add_many(
+        &self,
+        ctx: Context,
+        data: Arc<MessagePollVoteAddMany>,
+    ) -> Result<(), EventError> {
+        Ok(())
+    }
+    async fn on_message_poll_vote_remove(
+        &self,
+        ctx: Context,
+        data: Arc<MessagePollVoteRemove>,
+    ) -> Result<(), EventError> {
+        Ok(())
+    }
+    async fn on_message_poll_vote_remove_many(
+        &self,
+        ctx: Context,
+        data: Arc<MessagePollVoteRemoveMany>,
     ) -> Result<(), EventError> {
         Ok(())
     }

@@ -2,6 +2,7 @@ mod guild_events;
 mod guild_member_list_update;
 mod guild_role_payloads;
 mod message_events;
+mod poll;
 mod ready;
 mod request_guild_members;
 mod typing_start;

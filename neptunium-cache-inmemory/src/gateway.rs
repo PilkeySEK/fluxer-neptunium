@@ -12,12 +12,13 @@ use neptunium_model::{
             ChannelUpdateBulk, EntranceSoundPlay, ForumUnreads, GuildAuditLogEntryCreate,
             GuildBanAdd, GuildBanRemove, GuildCountsUpdate, GuildDelete, GuildEmojisUpdate,
             GuildMemberRemove, GuildRoleCreate, GuildRoleDelete, GuildStickersUpdate, InviteDelete,
-            MessageAck, MessageDelete, MessageDeleteBulk, MessageReactionRemoveAll,
-            MessageReactionRemoveEmoji, PresenceUpdateBulk, PresenceUpdateIncoming, RateLimited,
-            RecentMentionDelete, RelationshipRemove, Resumed, SavedMediaDelete, SavedMessageDelete,
-            SessionPresence, ThreadDelete, UserConnectionsUpdate, UserNoteUpdate,
-            UserPrivateResponse, VoiceServerUpdate, VoiceSignalIncoming, VoiceStateUpdateIncoming,
-            WebhooksUpdate,
+            MessageAck, MessageDelete, MessageDeleteBulk, MessagePollVoteAdd,
+            MessagePollVoteAddMany, MessagePollVoteRemove, MessagePollVoteRemoveMany,
+            MessageReactionRemoveAll, MessageReactionRemoveEmoji, PresenceUpdateBulk,
+            PresenceUpdateIncoming, RateLimited, RecentMentionDelete, RelationshipRemove, Resumed,
+            SavedMediaDelete, SavedMessageDelete, SessionPresence, ThreadDelete,
+            UserConnectionsUpdate, UserNoteUpdate, UserPrivateResponse, VoiceServerUpdate,
+            VoiceSignalIncoming, VoiceStateUpdateIncoming, WebhooksUpdate,
         },
     },
     guild::Guild,
@@ -289,6 +290,24 @@ impl CachedDispatchEvent {
             DispatchEvent::ChannelMemberCountsUpdate(payload) => {
                 CachedDispatchEvent::ChannelMemberCountsUpdate(payload)
             }
+            DispatchEvent::MessagePollVoteAdd(payload) => CachedDispatchEvent::MessagePollVoteAdd(
+                MessagePollVoteAdd::cache_payload(payload, cache),
+            ),
+            DispatchEvent::MessagePollVoteAddMany(payload) => {
+                CachedDispatchEvent::MessagePollVoteAddMany(MessagePollVoteAddMany::cache_payload(
+                    payload, cache,
+                ))
+            }
+            DispatchEvent::MessagePollVoteRemove(payload) => {
+                CachedDispatchEvent::MessagePollVoteRemove(MessagePollVoteRemove::cache_payload(
+                    payload, cache,
+                ))
+            }
+            DispatchEvent::MessagePollVoteRemoveMany(payload) => {
+                CachedDispatchEvent::MessagePollVoteRemoveMany(
+                    MessagePollVoteRemoveMany::cache_payload(payload, cache),
+                )
+            }
         }
     }
 }
@@ -360,6 +379,10 @@ pub enum CachedDispatchEvent {
     MessageReactionRemove(CachedMessageReactionRemove),
     MessageReactionRemoveAll(MessageReactionRemoveAll),
     MessageReactionRemoveEmoji(MessageReactionRemoveEmoji),
+    MessagePollVoteAdd(MessagePollVoteAdd),
+    MessagePollVoteAddMany(MessagePollVoteAddMany),
+    MessagePollVoteRemove(MessagePollVoteRemove),
+    MessagePollVoteRemoveMany(MessagePollVoteRemoveMany),
     MessageAck(MessageAck),
     TypingStart(CachedTypingStart),
     /// Sent when a guild channel webhooks is created, updated, or deleted.
