@@ -220,7 +220,6 @@ impl Serialize for Hours {
     where
         S: serde::Serializer,
     {
-        #[expect(clippy::cast_possible_truncation)]
         serializer.serialize_u64(self.inner.as_secs() / (60 * 60))
     }
 }

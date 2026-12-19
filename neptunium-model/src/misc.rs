@@ -200,7 +200,7 @@ impl<'de, const N: u16> serde::Deserialize<'de> for ConstU16<N> {
             Ok(Self)
         } else {
             Err(serde::de::Error::invalid_value(
-                Unexpected::Unsigned(deserialized_value as u64),
+                Unexpected::Unsigned(deserialized_value.into()),
                 &Self,
             ))
         }

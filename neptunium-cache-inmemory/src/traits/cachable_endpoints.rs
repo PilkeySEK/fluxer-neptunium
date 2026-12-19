@@ -194,10 +194,8 @@ impl CachableEndpoint for UpdateCallRegion {
         client.execute(self).await?;
         if let Some(cached_channel) = cache.channels.get(&channel_id) {
             cached_channel.modify(move |channel| match &mut channel.data {
-                CachedChannelData::GuildVoice { rtc_region, .. } => {
-                    *rtc_region = region_clone;
-                }
-                CachedChannelData::GuildStageVoice { rtc_region, .. } => {
+                CachedChannelData::GuildVoice { rtc_region, .. }
+                | CachedChannelData::GuildStageVoice { rtc_region, .. } => {
                     *rtc_region = region_clone;
                 }
                 _ => {}

@@ -224,6 +224,7 @@ pub enum CachedChannelData {
 }
 
 impl From<(Channel, &Arc<Cache>)> for CachedChannel {
+    #[expect(clippy::too_many_lines)]
     fn from((value, cache): (Channel, &Arc<Cache>)) -> Self {
         let (cached_data, r#type) = match value.data {
             ChannelData::GuildText {
@@ -598,6 +599,7 @@ impl From<(Channel, &Arc<Cache>)> for CachedChannel {
 }
 
 impl From<CachedChannel> for Channel {
+    #[expect(clippy::too_many_lines)]
     fn from(value: CachedChannel) -> Self {
         let data = match value.data {
             CachedChannelData::GuildText {

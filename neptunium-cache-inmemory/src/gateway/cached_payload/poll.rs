@@ -15,14 +15,13 @@ impl CachedPayload for MessagePollVoteAdd {
                 };
                 if let Some(results) = &mut poll.results {
                     results.total_votes += 1;
-                    if let Some(answer_counts) = &mut results.answer_counts {
-                        if let Some(answer) = answer_counts
+                    if let Some(answer_counts) = &mut results.answer_counts
+                        && let Some(answer) = answer_counts
                             .iter_mut()
                             .find(|answer| Some(answer.id) == non_cached.answer_id)
-                        {
-                            answer.count += 1;
-                            // TODO: me_voted ?
-                        }
+                    {
+                        answer.count += 1;
+                        // TODO: me_voted ?
                     }
                 }
             });
@@ -43,14 +42,13 @@ impl CachedPayload for MessagePollVoteRemove {
                 };
                 if let Some(results) = &mut poll.results {
                     results.total_votes = results.total_votes.saturating_sub(1);
-                    if let Some(answer_counts) = &mut results.answer_counts {
-                        if let Some(answer) = answer_counts
+                    if let Some(answer_counts) = &mut results.answer_counts
+                        && let Some(answer) = answer_counts
                             .iter_mut()
                             .find(|answer| Some(answer.id) == non_cached.answer_id)
-                        {
-                            answer.count = answer.count.saturating_sub(1);
-                            // TODO: me_voted ?
-                        }
+                    {
+                        answer.count = answer.count.saturating_sub(1);
+                        // TODO: me_voted ?
                     }
                 }
             });

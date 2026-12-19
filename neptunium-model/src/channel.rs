@@ -110,7 +110,7 @@ impl<'de> Deserialize<'de> for PermissionOverwriteEntity {
             1 => Self::Member(repr.id.cast()),
             _ => {
                 return Err(serde::de::Error::invalid_value(
-                    Unexpected::Unsigned(repr.r#type as u64),
+                    Unexpected::Unsigned(repr.r#type.into()),
                     &"either 0 or 1",
                 ));
             }
@@ -281,7 +281,7 @@ impl<'de> Deserialize<'de> for ContentWarningLevel {
             )?),
             _ => {
                 return Err(serde::de::Error::invalid_value(
-                    Unexpected::Unsigned(repr.content_warning_level as u64),
+                    Unexpected::Unsigned(repr.content_warning_level.into()),
                     &"either 0 or 1",
                 ));
             }
