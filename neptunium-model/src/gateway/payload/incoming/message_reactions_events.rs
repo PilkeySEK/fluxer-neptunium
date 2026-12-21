@@ -9,8 +9,7 @@ pub use message_reaction_remove_all::*;
 pub use message_reaction_remove_emoji::*;
 
 use crate::{
-    channel::message::MessageReactionEmoji,
-    guild::member::GuildMember,
+    guild::{ReactionEmoji, member::GuildMember},
     id::{
         Id,
         marker::{ChannelMarker, GuildMarker, MessageMarker, UserMarker},
@@ -29,7 +28,7 @@ pub struct MessageReactionAddMany {
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct ReactionAddition {
     pub user_id: Id<UserMarker>,
-    pub emoji: MessageReactionEmoji,
+    pub emoji: ReactionEmoji,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub member: Option<GuildMember>,
 }

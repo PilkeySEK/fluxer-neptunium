@@ -5,7 +5,7 @@ use std::{
 };
 
 use neptunium_model::{
-    channel::{ChannelType, message::MessageReactionEmoji},
+    channel::ChannelType,
     gateway::payload::incoming::{
         MessageCreate, MessageDelete, MessageReactionAdd, MessageReactionAddMany,
         MessageReactionRemove, ReactionAddition,
@@ -186,7 +186,7 @@ pub struct CachedMessageReactionAddMany {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CachedReactionAddition {
     pub user_id: Id<UserMarker>,
-    pub emoji: MessageReactionEmoji,
+    pub emoji: ReactionEmoji,
     pub member: Option<Cached<CachedGuildMember>>,
 }
 
