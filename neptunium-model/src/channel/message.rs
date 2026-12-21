@@ -8,11 +8,10 @@ use crate::{
         message::{attachment::MessageAttachment, embed::Embed, nonce::Nonce},
         thread::ThreadChannel,
     },
+    guild::ReactionEmoji,
     id::{
         Id,
-        marker::{
-            ChannelMarker, EmojiMarker, MessageMarker, RoleMarker, StickerMarker, WebhookMarker,
-        },
+        marker::{ChannelMarker, MessageMarker, RoleMarker, StickerMarker, WebhookMarker},
     },
     misc::serde_bitflags,
     user::PartialUser,
@@ -171,7 +170,7 @@ pub struct StickerItem {
     pub name: String,
     pub animated: bool,
 }
-
+/*
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct MessageReactionEmoji {
     #[serde(default)]
@@ -182,11 +181,11 @@ pub struct MessageReactionEmoji {
     /// Either the name of the emoji or the unicode character for standard emojis.
     pub name: String,
 }
-
+*/
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct MessageReaction {
     pub count: u32,
-    pub emoji: MessageReactionEmoji,
+    pub emoji: ReactionEmoji,
     #[serde(default)]
     pub me: bool,
 }

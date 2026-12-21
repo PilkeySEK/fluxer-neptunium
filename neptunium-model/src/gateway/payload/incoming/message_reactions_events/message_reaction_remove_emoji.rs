@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    guild::Emoji,
+    guild::ReactionEmoji,
     id::{
         Id,
         marker::{ChannelMarker, MessageMarker},
@@ -12,5 +12,5 @@ use crate::{
 pub struct MessageReactionRemoveEmoji {
     pub channel_id: Id<ChannelMarker>,
     pub message_id: Id<MessageMarker>,
-    pub emoji: Emoji,
+    pub emoji: ReactionEmoji,
 }

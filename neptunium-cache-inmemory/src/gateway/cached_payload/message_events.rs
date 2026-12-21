@@ -10,7 +10,7 @@ use neptunium_model::{
         MessageCreate, MessageDelete, MessageReactionAdd, MessageReactionAddMany,
         MessageReactionRemove, ReactionAddition,
     },
-    guild::Emoji,
+    guild::ReactionEmoji,
     id::{
         Id,
         marker::{ChannelMarker, GuildMarker, MessageMarker, UserMarker},
@@ -103,7 +103,7 @@ impl DerefMut for CachedMessageCreate {
 pub struct CachedMessageReactionAdd {
     pub channel_id: Id<ChannelMarker>,
     pub message_id: Id<MessageMarker>,
-    pub emoji: Emoji,
+    pub emoji: ReactionEmoji,
     pub user_id: Id<UserMarker>,
     pub session_id: Option<String>,
     pub guild_id: Option<Id<GuildMarker>>,
@@ -141,7 +141,7 @@ impl CachedPayload for CachedMessageReactionAdd {
 pub struct CachedMessageReactionRemove {
     pub channel_id: Id<ChannelMarker>,
     pub message_id: Id<MessageMarker>,
-    pub emoji: Emoji,
+    pub emoji: ReactionEmoji,
     pub user_id: Id<UserMarker>,
     pub session_id: Option<String>,
     pub guild_id: Option<Id<GuildMarker>>,

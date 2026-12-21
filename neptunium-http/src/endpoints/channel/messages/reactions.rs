@@ -2,7 +2,7 @@ use std::fmt::Display;
 
 use bon::Builder;
 use neptunium_model::{
-    guild::Emoji,
+    guild::ReactionEmoji,
     id::{
         Id,
         marker::{ChannelMarker, EmojiMarker, MessageMarker, UserMarker},
@@ -65,11 +65,11 @@ impl From<Id<EmojiMarker>> for Reaction {
     }
 }
 
-impl From<Emoji> for Reaction {
-    fn from(value: Emoji) -> Self {
+impl From<ReactionEmoji> for Reaction {
+    fn from(value: ReactionEmoji) -> Self {
         match value {
-            Emoji::Default(value) => Self::Unicode(value),
-            Emoji::Custom {
+            ReactionEmoji::Default(value) => Self::Unicode(value),
+            ReactionEmoji::Custom {
                 name,
                 id,
                 animated: _,

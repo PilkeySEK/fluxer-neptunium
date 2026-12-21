@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::id::{Id, marker::EmojiMarker};
 
 #[derive(Deserialize, Serialize)]
-struct RawEmoji {
+struct RawReactionEmoji {
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<Id<EmojiMarker>>,
@@ -14,7 +14,7 @@ struct RawEmoji {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub enum Emoji {
+pub enum ReactionEmoji {
     /// A default emoji (not guild-specific). The value is a unicode emoji.
     Default(String),
     /// A custom emoji from a guild.
@@ -25,7 +25,7 @@ pub enum Emoji {
     },
 }
 
-impl Emoji {
+impl ReactionEmoji {
     /// Parse this emoji from a unicode emoji or custom emoji string.
     ///
     /// Returns `None` if parsing failed.
@@ -91,12 +91,12 @@ impl Emoji {
     }
 }
 
-impl<'de> Deserialize<'de> for Emoji {
+impl<'de> Deserialize<'de> for ReactionEmoji {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: serde::Deserializer<'de>,
     {
-        let raw_emoji = RawEmoji::deserialize(deserializer)?;
+        let raw_emoji = RawReactionEmoji::deserialize(deserializer)?;
 
         Ok(if let Some(id) = raw_emoji.id {
             Self::Custom {
@@ -110,18 +110,18 @@ impl<'de> Deserialize<'de> for Emoji {
     }
 }
 
-impl Serialize for Emoji {
+impl Serialize for ReactionEmoji {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: serde::Serializer,
     {
         let raw_emoji = match self.clone() {
-            Self::Custom { name, id, animated } => RawEmoji {
+            Self::Custom { name, id, animated } => RawReactionEmoji {
                 name,
                 id: Some(id),
                 animated,
             },
-            Self::Default(name) => RawEmoji {
+            Self::Default(name) => RawReactionEmoji {
                 name,
                 id: None,
                 animated: false,
@@ -131,7 +131,7 @@ impl Serialize for Emoji {
     }
 }
 
-impl std::fmt::Display for Emoji {
+impl std::fmt::Display for ReactionEmoji {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Custom { name, id, animated } => {
@@ -153,14 +153,14 @@ impl std::fmt::Display for Emoji {
     }
 }
 
-impl From<&str> for Emoji {
+impl From<&str> for ReactionEmoji {
     /// The value should be a unicode emoji.
     fn from(value: &str) -> Self {
         Self::from(value.to_owned())
     }
 }
 
-impl From<String> for Emoji {
+impl From<String> for ReactionEmoji {
     /// The value should be a unicode emoji.
     fn from(value: String) -> Self {
         Self::Default(value)
@@ -181,26 +181,26 @@ mod tests {
         let invalid_custom_emoji_2 = "<b:abc:1484905952721252427>";
 
         assert_eq!(
-            Emoji::parse(default_emoji),
-            Some(Emoji::Default(default_emoji.to_string()))
+            ReactionEmoji::parse(default_emoji),
+            Some(ReactionEmoji::Default(default_emoji.to_string()))
         );
         assert_eq!(
-            Emoji::parse(custom_emoji_1),
-            Some(Emoji::Custom {
+            ReactionEmoji::parse(custom_emoji_1),
+            Some(ReactionEmoji::Custom {
                 name: "abc".to_string(),
                 id: Id::from(1484905952721252427),
                 animated: true
             })
         );
         assert_eq!(
-            Emoji::parse(custom_emoji_2),
-            Some(Emoji::Custom {
+            ReactionEmoji::parse(custom_emoji_2),
+            Some(ReactionEmoji::Custom {
                 name: "abc".to_string(),
                 id: Id::from(1484905952721252427),
                 animated: false
             })
         );
-        assert_eq!(Emoji::parse(invalid_custom_emoji_1), None);
-        assert_eq!(Emoji::parse(invalid_custom_emoji_2), None);
+        assert_eq!(ReactionEmoji::parse(invalid_custom_emoji_1), None);
+        assert_eq!(ReactionEmoji::parse(invalid_custom_emoji_2), None);
     }
 }
