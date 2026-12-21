@@ -1,7 +1,6 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use bon::Builder;
 use neptunium_cache_inmemory::{
     Cached, CachedGuildMember, CachedGuildRole, CachedMessage, CachedThreadCreate,
     CachedThreadListSync, CachedThreadMemberListUpdate, CachedThreadMemberUpdate,
@@ -618,42 +617,28 @@ pub trait EventHandler: Send {
 }
 
 /// An error returned by an event handler.
-#[derive(Builder, Debug)]
-pub struct EventError {
-    /// Whether the error should be propagated to the `Client::start()` caller.
-    /// If `true`, the client will be stopped.
-    #[builder(default = false)]
-    pub propagate: bool,
-    /// The kind of error.
-    pub kind: EventErrorKind,
-}
-
-impl EventError {
-    #[must_use]
-    pub fn new(kind: EventErrorKind, propagate: bool) -> Self {
-        Self { propagate, kind }
-    }
-}
-
 #[derive(Debug)]
-pub enum EventErrorKind {
+pub enum EventError {
     ClientError(crate::client::error::ClientError),
 }
 
 // Mainly for use with the `?` operator.
 impl From<crate::client::error::ClientError> for EventError {
     fn from(value: crate::client::error::ClientError) -> Self {
-        Self {
-            propagate: false,
-            kind: EventErrorKind::ClientError(value),
-        }
+        Self::ClientError(value)
+    }
+}
+
+impl From<neptunium_http::endpoints::ExecuteEndpointRequestError> for EventError {
+    fn from(value: neptunium_http::endpoints::ExecuteEndpointRequestError) -> Self {
+        Self::ClientError(value.into())
     }
 }
 
 impl std::fmt::Display for EventError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match &self.kind {
-            EventErrorKind::ClientError(err) => f.write_fmt(format_args!("Client Error: {err}")),
+        match self {
+            EventError::ClientError(err) => f.write_fmt(format_args!("Client Error: {err}")),
         }
     }
 }

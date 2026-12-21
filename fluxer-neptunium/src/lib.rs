@@ -43,7 +43,7 @@ pub use neptunium_cache_inmemory::gateway::cached_payload;
 pub mod prelude {
     pub use crate::{
         client::{Client, ClientConfig},
-        events::{EventError, EventErrorKind, EventHandler, context::Context},
+        events::{EventError, EventHandler, context::Context},
         exts::*,
     };
     pub use async_trait::async_trait;
