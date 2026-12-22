@@ -22,6 +22,7 @@ use crate::{
     gateway::cached_payload::CachedPayload,
 };
 
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CachedMessageCreate {
     pub message: Cached<CachedMessage>,
     pub channel_type: ChannelType,
